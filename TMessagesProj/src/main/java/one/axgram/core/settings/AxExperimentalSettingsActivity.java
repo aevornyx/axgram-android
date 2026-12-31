@@ -72,26 +72,26 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
 //    private final AbstractConfigCell useCustomEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.useCustomEmoji));
     private final AbstractConfigCell localQuoteColorRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getUseLocalQuoteColor()));
     private final AbstractConfigCell channelAliasRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.channelAlias));
-    private final AbstractConfigCell externalGhostModeRow = cellGroup.appendCell(new ConfigCellText("GhostMode", () -> {
-        presentFragment(new AxGhostModeActivity());
-    }));
+    private final AbstractConfigCell showChannelIconRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowChannelIcon()));
     private final AbstractConfigCell customCustomChannelLabelRow = cellGroup.appendCell(new ConfigCellTextInput(null, AxConfig.INSTANCE.getCustomChannelLabel(),
             null, null,
             (input) -> input.isEmpty() ? (String) AxConfig.INSTANCE.getCustomChannelLabel().defaultValue : input));
+    private final AbstractConfigCell externalGhostModeRow = cellGroup.appendCell(new ConfigCellText("GhostMode", () -> {
+        presentFragment(new AxGhostModeActivity());
+    }));
 
 //    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.smoothKeyboard));
     private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.enhancedFileLoader));
 //    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.proxyAutoSwitch));
-    private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("DisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(AxCoreConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.unlimitedFavedStickers, LocaleController.getString("UnlimitedFavoredStickersAbout")));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.unlimitedPinnedDialogs, LocaleController.getString("UnlimitedPinnedDialogsAbout")));
     private final AbstractConfigCell enableStickerPinRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.enableStickerPin, LocaleController.getString("EnableStickerPinAbout")));
     private final AbstractConfigCell useMediaStreamInVoipRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.useMediaStreamInVoip));
     private final AbstractConfigCell navigationAnimationSpringRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getNavigationAnimationSpring()));
-    private final AbstractConfigCell forceEdgeToEdgeRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getForceEdgeToEdge(), LocaleController.getString(R.string.ForceEdgeToEdgeDesc)));
     private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
-    private final AbstractConfigCell customAudioBitrateRow = cellGroup.appendCell(new ConfigCellCustom("CustomAudioBitrate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell customAudioBitrateRow = cellGroup.appendCell(new ConfigCellCustom("customGroupVoipAudioBitrate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
     
     private final AbstractConfigCell header2 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("N_Config")));
@@ -114,6 +114,7 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
     private final AbstractConfigCell hideProxySponsorChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideProxySponsorChannel));
     private final AbstractConfigCell hideSponsoredMessageRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideSponsoredMessage));
     private final AbstractConfigCell ignoreBlockedRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.ignoreBlocked, LocaleController.getString("IgnoreBlockedAbout")));
+    private final AbstractConfigCell ignoreBlockedRepliesRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getIgnoreBlockedReplies()));
     private final AbstractConfigCell regexFiltersEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRegexFiltersEnabled()));
     private final AbstractConfigCell regexFiltersEnableInChatsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRegexFiltersEnableInChats()));
     private final AbstractConfigCell disableChatActionRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableChatAction));
@@ -130,6 +131,8 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
             }));
     private final AbstractConfigCell useSystemAiServiceRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getUseSystemAiService(), LocaleController.getString(R.string.UseSystemAiServiceDesc)));
     private final AbstractConfigCell fixUrlPagePreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getFixUrlPagePreview()));
+    private final AbstractConfigCell forceVideoNewRewindMethodRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getForceVideoNewRewindMethod()));
+    private final AbstractConfigCell useSystemNotificationColorRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getUseSystemNotificationColor()));
     private final AbstractConfigCell divider1 = cellGroup.appendCell(new ConfigCellDivider());
 
     // fixUrlAutoInlineBot
@@ -258,6 +261,14 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
                     }));
                 } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
                     PopupBuilder builder = new PopupBuilder(view);
+                    int currentBitrate = AxCoreConfig.customAudioBitrate.Int();
+                    int selected = 0;
+                    if (currentBitrate == 64) selected = 1;
+                    if (currentBitrate == 128) selected = 2;
+                    if (currentBitrate == 192) selected = 3;
+                    if (currentBitrate == 256) selected = 4;
+                    if (currentBitrate == 320) selected = 5;
+                    builder.setSelectedItem(selected);
                     builder.setItems(new String[]{
                             "32 (" + LocaleController.getString("Default", R.string.Default) + ")",
                             "64",
@@ -296,7 +307,7 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
         listView.setOnItemLongClickListener((view, position, x, y) -> {
             var holder = listView.findViewHolderForAdapterPosition(position);
             if (holder != null && listAdapter.isEnabled(holder)) {
-                createLongClickDialog(context, AxExperimentalSettingsActivity.this, "experimental", position);
+                createLongClickDialog(view, AxExperimentalSettingsActivity.this, "experimental", position);
                 return true;
             }
             return false;
@@ -331,9 +342,14 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
                 AxLegacyConfig.disableFlagSecure = AxConfig.INSTANCE.getDisableFlagSecure().Bool();
             } else if (key.equals(AxConfig.INSTANCE.getNavigationAnimationSpring().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
-            } else if (key.equals(AxConfig.INSTANCE.getForceEdgeToEdge().getKey())) {
-                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
             } else if (key.equals(AxConfig.INSTANCE.getDisableStories().getKey())) {
+                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
+            } else if (key.equals(AxCoreConfig.ignoreBlocked.getKey())) {
+                ((ConfigCellTextCheck) ignoreBlockedRepliesRow).setEnabled((boolean) newValue);
+                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(ignoreBlockedRepliesRow));
+            } else if (key.equals(AxConfig.INSTANCE.getShowChannelIcon().getKey())) {
+                updateRows();
+            } else if (key.equals(AxConfig.INSTANCE.getUseSystemNotificationColor().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
             }
         };
@@ -420,14 +436,6 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{EmptyCell.class, TextSettingsCell.class, TextCheckCell.class, HeaderCell.class, TextDetailSettingsCell.class, NotificationsCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
-
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_avatar_actionBarIconBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_avatar_actionBarSelectorBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
@@ -517,7 +525,7 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
                         TextCheckCell textCell = (TextCheckCell) holder.itemView;
                         textCell.setEnabled(true, null);
                         if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
-                            textCell.setTextAndValueAndCheck(LocaleController.getString("SensitiveDisableFiltering", R.string.SensitiveDisableFiltering), LocaleController.getString("SensitiveAbout", R.string.SensitiveAbout), sensitiveEnabled, true, divider);
+                            textCell.setTextAndValueAndCheck(LocaleController.getString(R.string.SensitiveDisableFiltering), LocaleController.getString(R.string.SensitiveAbout), sensitiveEnabled, true, divider);
                             textCell.setEnabled(sensitiveCanChange, null);
                         }
                     } else if (holder.itemView instanceof TextSettingsCell) {
@@ -526,8 +534,8 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
                         if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
                             String value = String.valueOf(AxCoreConfig.customAudioBitrate.Int()) + "kbps";
                             if (AxCoreConfig.customAudioBitrate.Int() == 32)
-                                value += " (" + LocaleController.getString("Default", R.string.Default) + ")";
-                            textCell.setTextAndValue(LocaleController.getString("customGroupVoipAudioBitrate", R.string.customGroupVoipAudioBitrate), value, divider);
+                                value += " (" + LocaleController.getString(R.string.Default) + ")";
+                            textCell.setTextAndValue(LocaleController.getString(R.string.customGroupVoipAudioBitrate), value, divider);
                         }
                     }
                 } else {
@@ -545,6 +553,12 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
     protected void setCanNotChange() {
         super.setCanNotChange();
 
+        ((ConfigCellTextCheck) ignoreBlockedRepliesRow).setEnabled(AxCoreConfig.ignoreBlocked.Bool());
+        cellGroup.rows.remove(customCustomChannelLabelRow);
+        if (!AxConfig.INSTANCE.getShowChannelIcon().Bool()) {
+            cellGroup.rows.add(cellGroup.rows.indexOf(showChannelIconRow) + 1, customCustomChannelLabelRow);
+        }
+
         if (!AxConfig.INSTANCE.getShowHiddenFeature().Bool()) {
             cellGroup.rows.remove(localPremiumRow);
             cellGroup.rows.remove(localQuoteColorRow);
@@ -559,6 +573,7 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
             cellGroup.rows.remove(disableFlagSecureRow);
             cellGroup.rows.remove(hideSponsoredMessageRow);
             cellGroup.rows.remove(ignoreBlockedRow);
+            cellGroup.rows.remove(ignoreBlockedRepliesRow);
             cellGroup.rows.remove(regexFiltersEnabledRow);
             cellGroup.rows.remove(regexFiltersEnableInChatsRow);
             cellGroup.rows.remove(disableChatActionRow);
@@ -576,6 +591,7 @@ public class AxExperimentalSettingsActivity extends BaseAxLegacySettingsActivity
             AxLegacyConfig.disableFlagSecure = false;
             AxCoreConfig.hideSponsoredMessage.setConfigBool(false);
             AxCoreConfig.ignoreBlocked.setConfigBool(false);
+            AxConfig.INSTANCE.getIgnoreBlockedReplies().setConfigBool(false);
             AxConfig.INSTANCE.getRegexFiltersEnabled().setConfigBool(false);
             AxCoreConfig.disableChatAction.setConfigBool(false);
             AxCoreConfig.disableChoosingSticker.setConfigBool(false);

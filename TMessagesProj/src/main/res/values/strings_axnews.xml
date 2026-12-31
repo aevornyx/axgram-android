@@ -1,0 +1,5 @@
+<resources>
+    <string name="AxNewsInsteadOfContacts">News instead of Contacts</string>
+    <string name="AxNewsTabAccount">Bottom bar for this account. News also hides the Calls tab.</string>
+    <string name="AxNewsTabUnavailable">News is unavailable for this account.</string>
+</resources>

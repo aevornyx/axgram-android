@@ -5,7 +5,7 @@ import org.json.JSONException;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
-import org.telegram.messenger.DispatchQueue;
+import org.telegram.messenger.DispatchQueue2;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.SQLite.SQLiteCursor;
@@ -40,7 +40,7 @@ public final class AxFolderAccountStore implements AxFolderStateStore, AutoClose
     }
 
     private <T> T queued(Callable<T> operation) throws IOException, JSONException {
-        DispatchQueue queue = instance.getMessagesStorage().getStorageQueue();
+        DispatchQueue2 queue = instance.getMessagesStorage().getStorageQueue();
         if (Looper.myLooper() == Looper.getMainLooper() || Thread.currentThread() == queue) throw new IOException("Background sync queue required");
         FutureTask<T> task = new FutureTask<>(operation);
         queue.postRunnable(task);

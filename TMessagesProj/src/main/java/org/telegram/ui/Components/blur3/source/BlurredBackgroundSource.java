@@ -2,13 +2,12 @@ package org.telegram.ui.Components.blur3.source;
 
 import android.graphics.Canvas;
 
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import androidx.annotation.NonNull;
 
 public interface BlurredBackgroundSource {
-    BlurredBackgroundDrawable createDrawable();
+    void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom);
 
-    void draw(Canvas canvas, float left, float top, float right, float bottom);
-
-
-    default void dispatchOnDrawablesRelativePositionChange() {}
+    default long getGenerationId() {
+        return 0;
+    }
 }

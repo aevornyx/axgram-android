@@ -144,7 +144,7 @@ public class VoIPGroupNotification {
             }
             return;
         }
-        if (MessagesController.getInstance(account).callRequestsDisabled) return;
+        if (MessagesController.getInstance(account).config.callRequestsDisabled.get()) return;
         if (ignoreCalls != null && ignoreCalls.contains(msg_id))
             return;
 
@@ -268,6 +268,7 @@ public class VoIPGroupNotification {
                 0,
                 new Intent(context, LaunchActivity.class)
                     .setAction("voip_answer")
+                    .putExtra(LaunchActivity.EXTRA_VOIP_ANSWER_TOKEN, LaunchActivity.VOIP_ANSWER_TOKEN)
                     .putExtra("group_call_invite_msg_id", msg_id)
                     .putExtra("currentAccount", account),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT
@@ -312,9 +313,18 @@ public class VoIPGroupNotification {
             builder.setStyle(notificationStyle);
         }
 
-        Notification notification = builder.build();
-
-        nm.notify(VoIPService.ID_INCOMING_CALL_PRENOTIFICATION, notification);
+        try {
+            nm.notify(VoIPService.ID_INCOMING_CALL_PRENOTIFICATION, builder.build());
+        } catch (IllegalArgumentException e) {
+            // the system drops fullScreenIntent when the app is not allowed to use it and then rejects CallStyle
+            FileLog.e(e);
+            builder.setStyle(null);
+            builder.setContentText(personName);
+            builder.setLargeIcon(avatar);
+            builder.addAction(R.drawable.ic_call_end_white_24dp, endTitle, endPendingIntent);
+            builder.addAction(R.drawable.call, answerTitle, answerPendingIntent);
+            nm.notify(VoIPService.ID_INCOMING_CALL_PRENOTIFICATION, builder.build());
+        }
         VoIPPreNotificationService.startRinging(context, account, dialogId);
 
         if (missRunnable != null) {

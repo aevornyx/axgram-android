@@ -25,6 +25,9 @@ public final class AxIconPack {
     }
     public static void setEnabled(boolean enabled) {
         AxAppearance.preferences().edit().putBoolean("modern_icons", enabled).commit();
+        refreshIcons();
+    }
+    static void refreshIcons() {
         IconDrawable[] snapshot;
         synchronized (visibleIcons) { snapshot=visibleIcons.keySet().toArray(new IconDrawable[0]); }
         for (IconDrawable icon : snapshot) if (icon != null) icon.invalidateSelf();
@@ -34,18 +37,18 @@ public final class AxIconPack {
         if (original == 0) return null;
         Drawable stock = context.getResources().getDrawable(original).mutate();
         int modern = icons.get(original, 0);
-        return modern == 0 ? stock : new IconDrawable(stock, context.getResources().getDrawable(modern).mutate());
+        return modern == 0 && !AxImportedIcons.has(original) ? stock : new IconDrawable(original, stock, modern == 0 ? stock : context.getResources().getDrawable(modern).mutate());
     }
     public static boolean hasIcon(int original) { return icons.indexOfKey(original) >= 0; }
     /** Decorative size is opt-in: toolbar and dense menu glyphs remain legible. */
     public static Drawable badge(Context context, int original) {
         Drawable stock=context.getResources().getDrawable(original).mutate();
         int resource=icons.get(original,0);
-        return resource==0 ? stock : new IconDrawable(stock,new AxGlassIcon(context.getResources().getDrawable(resource).mutate()));
+        return resource==0 ? drawable(context,original) : new IconDrawable(original,stock,new AxGlassIcon(context.getResources().getDrawable(resource).mutate()));
     }
     public static boolean isPackDrawable(Drawable drawable) { return drawable instanceof IconDrawable; }
     public static void bind(ImageView view, int original) {
-        if (icons.indexOfKey(original) < 0) view.setImageResource(original);
+        if (icons.indexOfKey(original) < 0 && !AxImportedIcons.has(original)) view.setImageResource(original);
         else view.setImageDrawable(drawable(view.getContext(), original));
     }
     private static SparseIntArray createMap() {
@@ -238,13 +241,35 @@ public final class AxIconPack {
     }
     static final class IconDrawable extends Drawable implements Drawable.Callback {
         final Drawable stock, modern;
-        IconDrawable(Drawable stock, Drawable modern) {
+        private final int original;
+        private Drawable imported;
+        private java.lang.ref.WeakReference<AxImportedIcons> loaded;
+        private ColorStateList colors;
+        IconDrawable(int original, Drawable stock, Drawable modern) {
+            this.original = original;
             this.stock = stock; this.modern = modern;
             stock.setCallback(this); modern.setCallback(this);
             modern.setAutoMirrored(stock.isAutoMirrored());
             synchronized (visibleIcons) { visibleIcons.put(this, Boolean.TRUE); }
         }
-        @Override public void draw(Canvas canvas) { (enabled() ? modern : stock).draw(canvas); }
+        @Override public void draw(Canvas canvas) { if(!enabled()){stock.draw(canvas);return;}
+            AxImportedIcons pack=AxImportedIcons.active();
+            if(pack==null){imported=null;loaded=null;modern.draw(canvas);return;}
+            if(loaded==null || loaded.get()!=pack){
+                loaded=new java.lang.ref.WeakReference<>(pack);
+                imported=pack.get(ApplicationLoader.applicationContext.getResources(),original);
+                if(imported!=null) {
+                    imported.setAutoMirrored(stock.isAutoMirrored());
+                    imported.setTintList(colors);
+                }
+            }
+            if(imported==null){modern.draw(canvas);return;}
+            imported.setBounds(getBounds());
+            imported.setState(getState());
+            if(android.os.Build.VERSION.SDK_INT>=23) imported.setLayoutDirection(getLayoutDirection());
+            imported.setAlpha(stock.getAlpha());
+            imported.setColorFilter(stock.getColorFilter());
+            imported.draw(canvas); }
         @Override protected void onBoundsChange(Rect bounds) { stock.setBounds(bounds); modern.setBounds(bounds); }
         @Override public int getIntrinsicWidth() { return stock.getIntrinsicWidth(); }
         @Override public int getIntrinsicHeight() { return stock.getIntrinsicHeight(); }
@@ -253,13 +278,13 @@ public final class AxIconPack {
         @Override public int getAlpha() { return stock.getAlpha(); }
         @Override public void setColorFilter(ColorFilter filter) { stock.setColorFilter(filter); modern.setColorFilter(filter); invalidateSelf(); }
         @Override public ColorFilter getColorFilter() { return stock.getColorFilter(); }
-        @Override public void setTint(int tint) { stock.setTint(tint); modern.setTint(tint); }
-        @Override public void setTintList(ColorStateList tint) { stock.setTintList(tint); modern.setTintList(tint); }
+        @Override public void setTint(int tint) { colors=ColorStateList.valueOf(tint); if(imported!=null) imported.setTint(tint); stock.setTint(tint); modern.setTint(tint); }
+        @Override public void setTintList(ColorStateList tint) { colors=tint; if(imported!=null) imported.setTintList(tint); stock.setTintList(tint); modern.setTintList(tint); }
         @Override public void setTintMode(PorterDuff.Mode mode) { stock.setTintMode(mode); modern.setTintMode(mode); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
         @Override public ConstantState getConstantState() {
             ConstantState a=stock.getConstantState(),b=modern.getConstantState();
-            return a==null||b==null ? null : new IconState(a,b,getChangingConfigurations());
+            return a==null||b==null ? null : new IconState(original,a,b,getChangingConfigurations());
         }
         @Override public boolean isStateful() { return stock.isStateful() || modern.isStateful(); }
         @Override protected boolean onStateChange(int[] state) { boolean a = stock.setState(state), b = modern.setState(state); return a || b; }
@@ -272,11 +297,12 @@ public final class AxIconPack {
     }
     private static final class IconState extends Drawable.ConstantState {
         final Drawable.ConstantState stock,modern; final int configurations;
-        IconState(Drawable.ConstantState stock,Drawable.ConstantState modern,int configurations) {
+        final int original;
+        IconState(int original,Drawable.ConstantState stock,Drawable.ConstantState modern,int configurations) { this.original=original;
             this.stock=stock;this.modern=modern;this.configurations=configurations;
         }
-        @Override public Drawable newDrawable() { return new IconDrawable(stock.newDrawable().mutate(),modern.newDrawable().mutate()); }
-        @Override public Drawable newDrawable(Resources resources) { return new IconDrawable(stock.newDrawable(resources).mutate(),modern.newDrawable(resources).mutate()); }
+        @Override public Drawable newDrawable() { return new IconDrawable(original,stock.newDrawable().mutate(),modern.newDrawable().mutate()); }
+        @Override public Drawable newDrawable(Resources resources) { return new IconDrawable(original,stock.newDrawable(resources).mutate(),modern.newDrawable(resources).mutate()); }
         @Override public int getChangingConfigurations() { return configurations; }
     }
 }

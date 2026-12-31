@@ -62,6 +62,7 @@ public class UItem extends AdapterWithDiffUtils.Item {
 
     public Object object;
     public Object object2;
+    @androidx.annotation.Keep public Object settingItem;
 
     public boolean withUsername = true;
 
@@ -126,6 +127,16 @@ public class UItem extends AdapterWithDiffUtils.Item {
 
     public static UItem asFullyCustom(View view) {
         UItem i = new UItem(UniversalAdapter.VIEW_TYPE_FULLY_CUSTOM, false);
+        i.view = view;
+        return i;
+    }
+
+    /**
+     * Adds a custom item whose wrapper always has the full measured height of its RecyclerView.
+     * Unlike asFullscreenCustom(), this method never subtracts ActionBar, inset or padding values.
+     */
+    public static UItem asViewportCustom(View view) {
+        UItem i = new UItem(UniversalAdapter.VIEW_TYPE_VIEWPORT_CUSTOM, false);
         i.view = view;
         return i;
     }
@@ -228,6 +239,14 @@ public class UItem extends AdapterWithDiffUtils.Item {
         UItem i = new UItem(UniversalAdapter.VIEW_TYPE_TEXT, false);
         i.id = id;
         i.text = text;
+        return i;
+    }
+
+    public static UItem asButtonLoadingValue(int id, CharSequence text) {
+        UItem i = new UItem(UniversalAdapter.VIEW_TYPE_TEXT, false);
+        i.id = id;
+        i.text = text;
+        i.locked = true;
         return i;
     }
 
@@ -540,6 +559,13 @@ public class UItem extends AdapterWithDiffUtils.Item {
         item.id = id;
         item.text = text;
         item.animatedText = subText;
+        return item;
+    }
+
+    public static UItem asExteraExpandableSwitch(int id, CharSequence text, CharSequence subText,
+                                                 View.OnClickListener listener) {
+        UItem item = asExpandableSwitch(id, text, subText);
+        item.clickCallback = listener;
         return item;
     }
 

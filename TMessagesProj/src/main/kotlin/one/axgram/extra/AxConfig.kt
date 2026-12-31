@@ -6,6 +6,8 @@ import android.util.Base64
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import one.axgram.core.config.ConfigItem
+import one.axgram.extra.helper.AvatarCornersHelper
+import one.axgram.extra.helper.DoubleTap
 import one.axgram.core.config.ConfigItemKeyLinked
 import java.io.ByteArrayInputStream
 import java.io.ObjectInputStream
@@ -139,9 +141,15 @@ object AxConfig {
             ConfigItem.configTypeBool,
             false
         )
-    val doubleTapAction =
+    val doubleTapActionIncoming =
         addConfig(
-            "DoubleTapAction",
+            "DoubleTapActionIncoming",
+            ConfigItem.configTypeInt,
+            DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS
+        )
+    val doubleTapActionOutgoing =
+        addConfig(
+            "DoubleTapActionOutgoing",
             ConfigItem.configTypeInt,
             1
         )
@@ -188,6 +196,12 @@ object AxConfig {
             "DateOfForwardedMsg",
             ConfigItem.configTypeBool,
             false
+        )
+    val showForwardCount =
+        addConfig(
+            "ShowForwardCount",
+            ConfigItem.configTypeBool,
+            true
         )
     val showMessageID =
         addConfig(
@@ -495,17 +509,18 @@ object AxConfig {
             ConfigItem.configTypeString,
             ""
         )
+    val relativeLastSeen = addConfig("AxRelativeLastSeen", ConfigItem.configTypeBool, true)
     val showRecentOnlineStatus =
         addConfig(
             "ShowRecentOnlineStatus",
             ConfigItem.configTypeBool,
             false
         )
-    val showSquareAvatar =
+    val avatarCorners =
         addConfig(
-            "ShowSquareAvatar",
-            ConfigItem.configTypeBool,
-            false
+            "AvatarCorners",
+            ConfigItem.configTypeInt,
+            AvatarCornersHelper.DEFAULT_PERCENT
         )
     val disableCustomWallpaperUser =
         addConfig(
@@ -586,12 +601,6 @@ object AxConfig {
         addConfig(
             "DisableFlagSecure",
             ConfigItem.configTypeBool,
-            true
-        )
-    val centerActionBarTitle =
-        addConfig(
-            "CenterActionBarTitle",
-            ConfigItem.configTypeBool,
             false
         )
     val showQuickReplyInBotCommands =
@@ -648,9 +657,21 @@ object AxConfig {
             ConfigItem.configTypeBool,
             false
         )
-    val disableChannelMuteButton =
+    val channelBottomButton =
         addConfig(
-            "DisableChannelMuteButton",
+            "ChannelBottomButton",
+            ConfigItem.configTypeInt,
+            ChannelBottomButton.MUTE.value
+        )
+    val hideChannelGiftButton =
+        addConfig(
+            "HideChannelGiftButton",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val ignoreBlockedReplies =
+        addConfig(
+            "IgnoreBlockedReplies",
             ConfigItem.configTypeBool,
             false
         )
@@ -939,7 +960,7 @@ object AxConfig {
         addConfig(
             "PlayerDecoder",
             ConfigItem.configTypeInt,
-            0
+            2
         )
     val showUserIconsInChatsList =
         addConfig(
@@ -976,12 +997,6 @@ object AxConfig {
             "NavigationAnimationSpring",
             ConfigItem.configTypeBool,
             true
-        )
-    val forceEdgeToEdge =
-        addConfig(
-            "ForceEdgeToEdge",
-            ConfigItem.configTypeBool,
-            false
         )
     val useSystemPhotoPicker =
         addConfig(
@@ -1278,6 +1293,13 @@ object AxConfig {
             6,
             false
         )
+    val customDialogsMenuMyProfile =
+        addConfig(
+            "MyProfile",
+            customDialogsMenu,
+            7,
+            false
+        )
     val sidebarSettingsActivity =
         addConfig(
             "SidebarSettingsActivity",
@@ -1344,6 +1366,140 @@ object AxConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val inputTextAnimations = addConfig("InputTextAnimations", ConfigItem.configTypeBool, false)
+    val inputAnimationStrength = addConfig("InputAnimationStrength", ConfigItem.configTypeInt, 2)
+    val forceVideoNewRewindMethod =
+        addConfig(
+            "ForceVideoNewRewindMethod",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val tabStyleStroke =
+        addConfig(
+            "TabStyleStroke",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val addCommaAfterMention =
+        addConfig(
+            "AddCommaAfterMention",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val useSystemFontInTitle =
+        addConfig(
+            "UseSystemFontInTitle",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val materialDesign3ChatHeader =
+        addConfig(
+            "MaterialDesign3ChatHeader",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val switchStyle =
+        addConfig(
+            "SwitchStyle",
+            ConfigItem.configTypeInt,
+            SwitchStyle.TELEGRAM.value
+        )
+    val disableChatListSwipeGesture =
+        addConfig(
+            "DisableChatListSwipeGesture",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val globalDisableLinkPreviews =
+        addConfig(
+            "GlobalDisableLinkPreviews",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val alwaysSendVideosInHD =
+        addConfig(
+            "AlwaysSendVideosInHD",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showChannelIcon =
+        addConfig(
+            "ShowChannelIcon",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val hideSideShareButton =
+        addConfig(
+            "HideSideShareButton",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val askBeforeSendingSticker =
+        addConfig(
+            "AskBeforeSendingSticker",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val keepFormatting =
+        addConfig(
+            "KeepFormatting",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val askBeforeSendingGIF =
+        addConfig(
+            "AskBeforeSendingGIF",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val disableCommunityChatGrouping =
+        addConfig(
+            "DisableCommunityChatGrouping",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val communityAvatarTapAction =
+        addConfig(
+            "CommunityAvatarTapAction",
+            ConfigItem.configTypeInt,
+            1
+        )
+    val useSystemNotificationColor =
+        addConfig(
+            "UseSystemNotificationColor",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val adminActionsOnAvatarLongPress =
+        addConfig(
+            "AdminActionsOnAvatarLongPress",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val adminActionsOnMentionLongPress =
+        addConfig(
+            "AdminActionsOnMentionLongPress",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val deleteMessagesWhenRemovingMembers =
+        addConfig(
+            "DeleteMessagesWhenRemovingMembers",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val stickerShape =
+        addConfig(
+            "StickerShape",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val removeMessageTail =
+        addConfig(
+            "RemoveMessageTail",
+            ConfigItem.configTypeBool,
+            false
+        )
 
     private fun addConfig(
         k: String,
@@ -1381,6 +1537,46 @@ object AxConfig {
         return a
     }
 
+    private fun checkMigrate() {
+        // Split the legacy setting once, preserving independently saved choices.
+        if (preferences.contains("DoubleTapAction")) {
+            val legacyAction =
+                preferences.getInt("DoubleTapAction", DoubleTap.DOUBLE_TAP_ACTION_NONE)
+            val editor = preferences.edit()
+            if (!preferences.contains(doubleTapActionIncoming.key)) {
+                editor.putInt(
+                    doubleTapActionIncoming.key,
+                    if (legacyAction == DoubleTap.DOUBLE_TAP_ACTION_EDIT) DoubleTap.DOUBLE_TAP_ACTION_NONE else legacyAction
+                )
+            }
+            if (!preferences.contains(doubleTapActionOutgoing.key)) {
+                editor.putInt(doubleTapActionOutgoing.key, legacyAction)
+            }
+            editor.apply()
+        }
+        // Fold the legacy channel mute switch into the channel bottom button choice.
+        if (preferences.contains("DisableChannelMuteButton")) {
+            val editor = preferences.edit()
+            if (!preferences.contains(channelBottomButton.key) &&
+                preferences.getBoolean("DisableChannelMuteButton", false)
+            ) {
+                editor.putInt(channelBottomButton.key, ChannelBottomButton.HIDDEN.value)
+            }
+            editor.remove("DisableChannelMuteButton")
+            editor.apply()
+        }
+        // The square avatar switch became the 0% end of the avatar corners slider.
+        if (preferences.contains("ShowSquareAvatar")) {
+            val legacySquare = preferences.getBoolean("ShowSquareAvatar", false)
+            val editor = preferences.edit()
+            if (legacySquare && !preferences.contains(avatarCorners.key)) {
+                editor.putInt(avatarCorners.key, 0)
+            }
+            editor.remove("ShowSquareAvatar")
+            editor.apply()
+        }
+    }
+
     fun loadConfig(
         force: Boolean
     ) {
@@ -1390,6 +1586,7 @@ object AxConfig {
             if (configLoaded && !force) {
                 return
             }
+            checkMigrate()
             for (i in configs.indices) {
                 val o =
                     configs[i]

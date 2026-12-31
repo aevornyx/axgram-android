@@ -82,6 +82,7 @@ import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.ContextLinkCell;
 import org.telegram.ui.Cells.StickerCell;
 import org.telegram.ui.Cells.StickerEmojiCell;
@@ -105,7 +106,7 @@ import org.telegram.ui.Components.StickersDialogs;
 import org.telegram.ui.Components.SuggestEmojiView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceBitmap;
+import org.telegram.utils.glass.source.GlassSourceBitmap;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.poll.RecentVotersCell;
@@ -350,7 +351,7 @@ public class ContentPreviewViewer {
 
     private int currentAccount;
 
-    private final BlurredBackgroundSourceBitmap scrimBlur3SourceBitmap = new BlurredBackgroundSourceBitmap();
+    private final GlassSourceBitmap scrimBlur3SourceBitmap = new GlassSourceBitmap();
     private final BlurredBackgroundDrawableViewFactory scrimBlur3Factory = new BlurredBackgroundDrawableViewFactory(scrimBlur3SourceBitmap);
 
     private ColorDrawable backgroundDrawable = new ColorDrawable(0x71000000);
@@ -444,13 +445,13 @@ public class ContentPreviewViewer {
             item.setText(LocaleController.formatPluralString("PollVotesCount", voters.voters));
             item.setRecentVoters(voters.recent_voters, false);
             item.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-            item.setBackground(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 12, 0));
+            ThemeBind.selectorBackground(item, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 12, 0), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
             item.setOnClickListener(v -> previewMenu.getSwipeBack().openForeground(foregroundIndex));
             previewMenu.addView(item);
 
             ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(previewMenu.getContext(), resourcesProvider);
             gap.setTag(R.id.fit_width_tag, 1);
-            gap.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+            ThemeBind.backgroundColor(gap, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
             gap.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
             previewMenu.addView(gap);
         }
@@ -475,12 +476,44 @@ public class ContentPreviewViewer {
         if (!showFullVotersList && (addVote || addUnvote)) {
             ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(previewMenu.getContext(), resourcesProvider);
             gap.setTag(R.id.fit_width_tag, 1);
-            gap.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+            ThemeBind.backgroundColor(gap, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
             gap.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
             previewMenu.addView(gap);
         }
 
         return showFullVotersList || addVote || addUnvote;
+    }
+
+    private final class PreviewMenuPopup extends ActionBarPopupWindow {
+        private final boolean gif;
+        private boolean gifDismissDispatched;
+
+        private PreviewMenuPopup(View menu) {
+            super(menu, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+            gif = currentContentType == CONTENT_TYPE_GIF;
+        }
+
+        @Override
+        public void dismiss() {
+            super.dismiss();
+            popupWindow = null;
+            menuVisible = false;
+            if (closeOnDismiss) {
+                close();
+            }
+        }
+
+        @Override
+        public void dismiss(boolean animated) {
+            if (gif && popupWindow == this && !gifDismissDispatched) {
+                gifDismissDispatched = true;
+                if (one.axgram.core.settings.AxPluginHooks.hasMethodHooks("gifPreviewDismissed")) {
+                    one.axgram.core.settings.AxPluginHooks.runMethodHook("gifPreviewDismissed",
+                            ContentPreviewViewer.this, Void.class, new Class<?>[0], new Object[0], args -> null);
+                }
+            }
+            super.dismiss(animated);
+        }
     }
 
     private final Runnable showSheetRunnable = new Runnable() {
@@ -489,6 +522,19 @@ public class ContentPreviewViewer {
             if (parentActivity == null || isPhotoEditor) {
                 return;
             }
+            if (currentContentType != CONTENT_TYPE_GIF
+                    || !one.axgram.core.settings.AxPluginHooks.hasMethodHooks("gifPreviewMenu")) {
+                showSheet();
+                return;
+            }
+            one.axgram.core.settings.AxPluginHooks.runMethodHook("gifPreviewMenu", this, Void.class,
+                    new Class<?>[0], new Object[0], args -> {
+                        showSheet();
+                        return null;
+                    });
+        }
+
+        private void showSheet() {
             closeOnDismiss = true;
 
 
@@ -501,17 +547,7 @@ public class ContentPreviewViewer {
                     io.setOnDismiss(() -> dismissPopupWindow());
                     ViewGroup previewMenu = io.getLayout();
 
-                    popupWindow = new ActionBarPopupWindow(previewMenu, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
-                        @Override
-                        public void dismiss() {
-                            super.dismiss();
-                            popupWindow = null;
-                            menuVisible = false;
-                            if (closeOnDismiss) {
-                                close();
-                            }
-                        }
-                    };
+                    popupWindow = new PreviewMenuPopup(previewMenu);
                     popupWindow.setPauseNotifications(true);
                     popupWindow.setDismissAnimationDuration(150);
                     popupWindow.setScaleOut(true);
@@ -604,7 +640,7 @@ public class ContentPreviewViewer {
 
                 FrameLayout backContainer = new FrameLayout(containerView.getContext());
                 LinearLayout linearLayout = new LinearLayout(containerView.getContext());
-                linearLayout.setBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
+                ThemeBind.backgroundColor(linearLayout, Theme.key_actionBarDefaultSubmenuBackground, ContentPreviewViewer.this.resourcesProvider);
                 linearLayout.setOrientation(LinearLayout.VERTICAL);
                 RecyclerListView listView = createMyStickerPacksListView();
                 listView.setOnItemClickListener((view, position) -> {
@@ -874,9 +910,8 @@ public class ContentPreviewViewer {
                     item.setTag(i);
                     item.setOnClickListener(onItemClickListener);
                     if (actions.get(i) == 8) {
-                        int redColor = getThemedColor(Theme.key_text_RedBold);
-                        item.setColors(redColor, redColor);
-                        item.setSelectorColor(Theme.multAlpha(redColor, .1f));
+                        item.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedBold);
+                        item.setSelectorColorKey(Theme.key_text_RedBold, .1f);
                     }
                 }
                 popupWindow = new ActionBarPopupWindow(previewMenu, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
@@ -1011,23 +1046,12 @@ public class ContentPreviewViewer {
                 for (int i = 0; i < items.size(); i++) {
                     ActionBarMenuSubItem item = ActionBarMenuItem.addItem(!hasVoteOptions && i == 0, i == items.size() - 1, previewMenu, icons.get(i), items.get(i), false, resourcesProvider);
                     if (actions.get(i) == 4) {
-                        item.setIconColor(getThemedColor(Theme.key_text_RedRegular));
-                        item.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                        item.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
                     }
                     item.setTag(i);
                     item.setOnClickListener(onItemClickListener);
                 }
-                popupWindow = new ActionBarPopupWindow(previewMenu, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
-                    @Override
-                    public void dismiss() {
-                        super.dismiss();
-                        popupWindow = null;
-                        menuVisible = false;
-                        if (closeOnDismiss) {
-                            close();
-                        }
-                    }
-                };
+                popupWindow = new PreviewMenuPopup(previewMenu);
                 popupWindow.setPauseNotifications(true);
                 popupWindow.setDismissAnimationDuration(150);
                 popupWindow.setScaleOut(true);
@@ -1154,7 +1178,7 @@ public class ContentPreviewViewer {
                     item.setOnClickListener(onItemClickListener);
 
                     if (canDelete && i == items.size() - 1) {
-                        item.setColors(getThemedColor(Theme.key_text_RedBold), getThemedColor(Theme.key_text_RedRegular));
+                        item.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
                     }
                 }
                 popupWindow = new ActionBarPopupWindow(previewMenu, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
@@ -2453,6 +2477,18 @@ public class ContentPreviewViewer {
     }
 
     private void dismissPopupWindow() {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks()) {
+            dismissPopupWindowWithoutPluginHooks();
+            return;
+        }
+        one.axgram.core.settings.AxPluginHooks.runMethodHook("dismissContentPreview", this, Void.class,
+                new Class<?>[]{}, new Object[]{}, arguments -> {
+                    dismissPopupWindowWithoutPluginHooks();
+                    return null;
+                });
+    }
+
+    private void dismissPopupWindowWithoutPluginHooks() {
         if (popupWindow != null) {
             popupWindow.dismiss();
             popupWindow = null;

@@ -165,6 +165,18 @@ public class ReactionsLayoutInBubble {
     }
 
     public void setMessage(MessageObject messageObject, boolean isSmall, boolean isTag, Theme.ResourcesProvider resourcesProvider) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks()) {
+            setMessageWithoutPluginHooks(messageObject, isSmall, isTag, resourcesProvider);
+            return;
+        }
+        one.axgram.core.settings.AxPluginHooks.runMethodHook("reactionsBubble", this, Void.class,
+                new Class<?>[]{MessageObject.class, boolean.class, boolean.class, Theme.ResourcesProvider.class}, new Object[]{messageObject, isSmall, isTag, resourcesProvider}, arguments -> {
+                    setMessageWithoutPluginHooks((MessageObject) arguments[0], (Boolean) arguments[1], (Boolean) arguments[2], (Theme.ResourcesProvider) arguments[3]);
+                    return null;
+                });
+    }
+
+    private void setMessageWithoutPluginHooks(MessageObject messageObject, boolean isSmall, boolean isTag, Theme.ResourcesProvider resourcesProvider) {
         this.resourcesProvider = resourcesProvider;
         this.isSmall = isSmall;
         this.tags = isTag;
@@ -916,7 +928,7 @@ public class ReactionsLayoutInBubble {
                         if (reuseFrom != null && reuseFrom.starDrawable != null) {
                             starDrawable = reuseFrom.starDrawable;
                         } else {
-                            starDrawable = new RLottieDrawable(R.raw.star_reaction_click, "star_reaction_click", dp(40), dp(40));
+                            starDrawable = new RLottieDrawable(R.raw.star_reaction_click, dp(40), dp(40));
                         }
                         imageReceiver.setImageBitmap(starDrawable);
                     } else {
@@ -1062,6 +1074,19 @@ public class ReactionsLayoutInBubble {
                 }
             }
 
+            if (!paid && parentView instanceof ChatMessageCell && ((ChatMessageCell) parentView).isCompactMode()) {
+                // compact mode: neutral chips, solid over the plain background or the compact outgoing bubble
+                if (choosen) {
+                    backgroundColor = Theme.getColor(Theme.key_chat_compact_reactionBackgroundSelected, resourcesProvider);
+                    textColor = Theme.getColor(Theme.key_chat_compact_reactionTextSelected, resourcesProvider);
+                } else {
+                    final int under = isOutOwner() ? Theme.getCompactOutBubbleColor(resourcesProvider) : Theme.getColor(Theme.key_chat_compact_background, resourcesProvider);
+                    backgroundColor = ColorUtils.compositeColors(Theme.getColor(Theme.key_chat_compact_reactionBackground, resourcesProvider), under);
+                    textColor = Theme.getColor(Theme.key_chat_compact_reactionText, resourcesProvider);
+                }
+                serviceTextColor = textColor;
+                serviceBackgroundColor = backgroundColor;
+            }
             if (drawBgOnlyIfChosen) {
                 backgroundColor = 0;
                 serviceBackgroundColor = 0;
@@ -1186,8 +1211,10 @@ public class ReactionsLayoutInBubble {
                 tx = textDrawable.getCurrentWidth() + dp(4) * textDrawable.isNotEmpty();
             }
             if (scrimProgress > 0.0f && !isTag && scrimPreviewCounterDrawable != null && avatarsDrawable == null) {
+                // counterDrawable centers short counts in a box of at least dp(12), match it to avoid a jump
+                final float counterOffset = Math.max(0, (dp(12) - scrimPreviewCounterDrawable.getCurrentWidth()) / 2f);
                 canvas.save();
-                canvas.translate(x + dp(hasName && !drawTagDot() ? 10 : (hasName ? 9 : 8)) + dp(20) + dp(animatedEmojiDrawable != null ? 5 : 2), y - dp(1));
+                canvas.translate(x + dp(hasName && !drawTagDot() ? 10 : (hasName ? 9 : 8)) + dp(20) + dp(animatedEmojiDrawable != null ? 5 : 2) + counterOffset, y - dp(1));
                 scrimPreviewCounterDrawable.setBounds(0, 0, width, height);
                 scrimPreviewCounterDrawable.draw(canvas);
                 scrimPreviewCounterDrawable.setAlpha((int) (0xFF * alpha));
@@ -1279,8 +1306,16 @@ public class ReactionsLayoutInBubble {
                             parentView.invalidate();
                         }
                     }
-                    imageReceiver2.setImageCoords(imageReceiver.getImageX() - imageReceiver.getImageWidth() / 2, imageReceiver.getImageY() - imageReceiver.getImageWidth() / 2, imageReceiver.getImageWidth() * 2, imageReceiver.getImageHeight() * 2);
+                    // lottie bounds are truncated to int, so keep the fractional offset in canvas translation
+                    // to match the static last frame exactly and avoid a jump when the animation ends
+                    final float x2 = imageReceiver.getImageX() - imageReceiver.getImageWidth() / 2;
+                    final float y2 = imageReceiver.getImageY() - imageReceiver.getImageHeight() / 2;
+                    final int ix2 = (int) Math.floor(x2), iy2 = (int) Math.floor(y2);
+                    imageReceiver2.setImageCoords(ix2, iy2, imageReceiver.getImageWidth() * 2, imageReceiver.getImageHeight() * 2);
+                    canvas.save();
+                    canvas.translate(x2 - ix2, y2 - iy2);
                     imageReceiver2.draw(canvas);
+                    canvas.restore();
                 }
                 if (drawStaticImage) {
                     imageReceiver.draw(canvas);

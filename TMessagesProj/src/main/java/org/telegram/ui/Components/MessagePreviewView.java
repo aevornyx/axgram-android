@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceSingleTag;
 
@@ -22,6 +23,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.StaticLayout;
+import android.text.Layout;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.URLSpan;
@@ -53,23 +55,26 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RichMessageLayout;
+import org.telegram.messenger.RichQuote;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.IMessageCell;
 import org.telegram.ui.Cells.TextSelectionHelper;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
-import org.telegram.ui.Components.Premium.PremiumPreviewBottomSheet;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.PremiumPreviewFragment;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 public class MessagePreviewView extends FrameLayout {
 
@@ -298,7 +303,7 @@ public class MessagePreviewView extends FrameLayout {
             chatPreviewContainer.setElevation(dp(4));
 
             actionBar = new MessagePreviewView.ActionBar(context, resourcesProvider);
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+            ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, MessagePreviewView.this.resourcesProvider);
 
             textSelectionHelper = new TextSelectionHelper.ChatListTextSelectionHelper() {
                 {
@@ -326,19 +331,19 @@ public class MessagePreviewView extends FrameLayout {
 
                 @Override
                 protected boolean canShowQuote() {
-                    return currentTab == TAB_REPLY && !messagePreviewParams.isSecret && !isReplyToRichMessage();
+                    return currentTab == TAB_REPLY && !messagePreviewParams.isSecret && (!isReplyToRichMessage() || RichQuote.canQuote(getReplyMessage()));
                 }
 
                 @Override
                 protected void onQuoteClick(MessageObject messageObject, int start, int end, CharSequence text) {
-                    if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).quoteLengthMax) {
+                    if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).config.quoteLengthMax.get()) {
                         showQuoteLengthError();
                         return;
                     }
                     messagePreviewParams.quoteStart = textSelectionHelper.selectionStart;
                     messagePreviewParams.quoteEnd = textSelectionHelper.selectionEnd;
                     MessageObject toSelectMessage = getReplyMessage(messageObject);
-                    if (toSelectMessage != null && (messagePreviewParams.quote == null || messagePreviewParams.quote.message == null || messagePreviewParams.quote.message.getId() != toSelectMessage.getId())) {
+                    if (toSelectMessage != null && (messagePreviewParams.quote == null || messagePreviewParams.quote.isRich || messagePreviewParams.quote.message == null || messagePreviewParams.quote.message.getId() != toSelectMessage.getId())) {
                         messagePreviewParams.quote = ChatActivity.ReplyQuote.from(toSelectMessage, start, end);
                     }
                     onQuoteSelectedPart();
@@ -359,7 +364,7 @@ public class MessagePreviewView extends FrameLayout {
                     if (!isSelected && menu.getSwipeBack().isForegroundOpen()) {
                         menu.getSwipeBack().closeForeground(true);
                     } else if (isSelected) {
-                        if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).quoteLengthMax) {
+                        if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).config.quoteLengthMax.get()) {
                             showQuoteLengthError();
                             return;
                         }
@@ -846,7 +851,7 @@ public class MessagePreviewView extends FrameLayout {
                         swipeback.addView(backButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                         ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(context, resourcesProvider);
-                        gap.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+                        ThemeBind.backgroundColor(gap, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
                         gap.setTag(R.id.fit_width_tag, 1);
                         swipeback.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
@@ -855,7 +860,7 @@ public class MessagePreviewView extends FrameLayout {
                         selectQuoteButton.setOnClickListener(v -> {
                             MessageObject replyMessage = getReplyMessage();
                             if (replyMessage != null) {
-                                if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).quoteLengthMax) {
+                                if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).config.quoteLengthMax.get()) {
                                     showQuoteLengthError();
                                     return;
                                 }
@@ -908,7 +913,7 @@ public class MessagePreviewView extends FrameLayout {
                         }
                     };
                     clearQuoteButton.setTextAndIcon(LocaleController.getString(R.string.ClearQuote), R.drawable.menu_quote_delete);
-                    btn1.setBackground(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6, 0));
+                    ThemeBind.selectorBackground(btn1, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6, 0), null, ThemeBind.of(Theme.key_dialogButtonSelector), MessagePreviewView.this.resourcesProvider);
                     btn1.setOnClickListener(v -> {
                         if (messagePreviewParams.quote != null && !showOutdatedQuote) {
                             // clear
@@ -918,7 +923,7 @@ public class MessagePreviewView extends FrameLayout {
                             updateSubtitle(true);
                         } else {
                             // switch to select
-                            if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).quoteLengthMax) {
+                            if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).config.quoteLengthMax.get()) {
                                 showQuoteLengthError();
                                 return;
                             }
@@ -938,7 +943,7 @@ public class MessagePreviewView extends FrameLayout {
                                     return;
                                 } else {
                                     messagePreviewParams.quoteStart = 0;
-                                    messagePreviewParams.quoteEnd = Math.min(MessagesController.getInstance(currentAccount).quoteLengthMax, replyMessage.messageOwner.message.length());
+                                    messagePreviewParams.quoteEnd = Math.min(MessagesController.getInstance(currentAccount).config.quoteLengthMax.get(), ChatActivity.ReplyQuote.getFullLength(replyMessage));
                                     messagePreviewParams.quote = ChatActivity.ReplyQuote.from(replyMessage, messagePreviewParams.quoteStart, messagePreviewParams.quoteEnd);
                                     final View cell = getReplyMessageCell();
                                     if (cell instanceof ChatMessageCell) {
@@ -973,7 +978,7 @@ public class MessagePreviewView extends FrameLayout {
 
                 if (!messagePreviewParams.noforwards && !messagePreviewParams.hasSecretMessages) {
                     ActionBarPopupWindow.GapView gap2 = new ActionBarPopupWindow.GapView(context, resourcesProvider);
-                    gap2.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+                    ThemeBind.backgroundColor(gap2, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
                     gap2.setTag(R.id.fit_width_tag, 1);
                     menu.addView(gap2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                 }
@@ -987,8 +992,8 @@ public class MessagePreviewView extends FrameLayout {
 
                 deleteReplyButton = new ActionBarMenuSubItem(context, true, false, true, resourcesProvider);
                 deleteReplyButton.setTextAndIcon(LocaleController.getString(showOutdatedQuote ? R.string.DoNotQuote : R.string.DoNotReply), R.drawable.msg_delete);
-                deleteReplyButton.setColors(getThemedColor(Theme.key_text_RedBold), getThemedColor(Theme.key_text_RedRegular));
-                deleteReplyButton.setSelectorColor(Theme.multAlpha(Theme.getColor(Theme.key_text_RedRegular), .12f));
+                deleteReplyButton.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
+                deleteReplyButton.setSelectorColorKey(Theme.key_text_RedRegular, .12f);
                 deleteReplyButton.setOnClickListener(v -> {
                     if (showOutdatedQuote) {
                         removeQuote();
@@ -1039,7 +1044,7 @@ public class MessagePreviewView extends FrameLayout {
                 menu.addView(changeRecipientView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                 ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(context, resourcesProvider);
-                gap.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+                ThemeBind.backgroundColor(gap, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
                 gap.setTag(R.id.fit_width_tag, 1);
                 menu.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
@@ -1050,16 +1055,16 @@ public class MessagePreviewView extends FrameLayout {
 
                 ActionBarMenuSubItem deleteLink = new ActionBarMenuSubItem(context, true, false, true, resourcesProvider);
                 deleteLink.setTextAndIcon(LocaleController.getString(R.string.DoNotForward), R.drawable.msg_delete);
-                deleteLink.setColors(getThemedColor(Theme.key_text_RedBold), getThemedColor(Theme.key_text_RedRegular));
+                deleteLink.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
                 deleteLink.setOnClickListener(v -> removeForward());
-                deleteLink.setSelectorColor(Theme.multAlpha(Theme.getColor(Theme.key_text_RedRegular), .12f));
+                deleteLink.setSelectorColorKey(Theme.key_text_RedRegular, .12f);
                 menu.addView(deleteLink, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                 sendersNameButton.setState(messagePreviewParams.hideForwardSendersName, false);
                 sendersNameButton.setOnClickListener(view -> {
                     if (!canHideSenderName) {
                         BulletinFactory.of(MessagePreviewView.this, resourcesProvider)
-                            .createSimpleBulletin(R.raw.star_premium_2, replaceSingleTag("Subscribe to **Telegram Premium** to forward formatted messages without the sender’s name.", () -> {
+                            .createSimpleBulletin(R.raw.star_premium_2, replaceSingleTag(LocaleController.getString(R.string.ForwardHideSenderNamePremium), () -> {
                                 dismiss(false);
                                 AndroidUtilities.runOnUIThread(() -> {
                                     if (!AndroidUtilities.isContextSafe(context)) return;
@@ -1115,7 +1120,7 @@ public class MessagePreviewView extends FrameLayout {
                 menu.addView(changePositionBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                 changeSizeBtnContainer = new FrameLayout(context);
-                changeSizeBtnContainer.setBackground(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 0, 0));
+                ThemeBind.selectorBackground(changeSizeBtnContainer, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 0, 0), null, ThemeBind.of(Theme.key_dialogButtonSelector), MessagePreviewView.this.resourcesProvider);
                 changeSizeBtn = new ToggleButton(
                     context,
                     R.raw.media_shrink, LocaleController.getString(R.string.LinkMediaLarger),
@@ -1141,7 +1146,7 @@ public class MessagePreviewView extends FrameLayout {
                 videoChangeSizeBtn.setState(messagePreviewParams.webpageSmall, false);
 
                 ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(context, resourcesProvider);
-                gap.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+                ThemeBind.backgroundColor(gap, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f), resourcesProvider);
                 gap.setTag(R.id.fit_width_tag, 1);
                 menu.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
@@ -1168,9 +1173,9 @@ public class MessagePreviewView extends FrameLayout {
 
                 ActionBarMenuSubItem deleteLink = new ActionBarMenuSubItem(context, true, false, true, resourcesProvider);
                 deleteLink.setTextAndIcon(LocaleController.getString(R.string.DoNotLinkPreview), R.drawable.msg_delete);
-                deleteLink.setColors(getThemedColor(Theme.key_text_RedBold), getThemedColor(Theme.key_text_RedRegular));
+                deleteLink.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
                 deleteLink.setOnClickListener(v -> removeLink());
-                deleteLink.setSelectorColor(Theme.multAlpha(Theme.getColor(Theme.key_text_RedRegular), .12f));
+                deleteLink.setSelectorColorKey(Theme.key_text_RedRegular, .12f);
                 menu.addView(deleteLink, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                 changeSizeBtnContainer.setOnClickListener(view -> {
@@ -1456,7 +1461,7 @@ public class MessagePreviewView extends FrameLayout {
 
         public void updateSelection() {
             if (currentTab == TAB_REPLY) {
-                if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).quoteLengthMax) {
+                if (textSelectionHelper.selectionEnd - textSelectionHelper.selectionStart > MessagesController.getInstance(currentAccount).config.quoteLengthMax.get()) {
                     return;
                 }
                 MessageObject msg = null;
@@ -1467,7 +1472,7 @@ public class MessagePreviewView extends FrameLayout {
                 if (messagePreviewParams.quote != null && textSelectionHelper.isInSelectionMode()) {
                     messagePreviewParams.quoteStart = textSelectionHelper.selectionStart;
                     messagePreviewParams.quoteEnd = textSelectionHelper.selectionEnd;
-                    if (msg != null && (messagePreviewParams.quote.message == null || messagePreviewParams.quote.message.getId() != msg.getId())) {
+                    if (msg != null && (messagePreviewParams.quote.isRich || messagePreviewParams.quote.message == null || messagePreviewParams.quote.message.getId() != msg.getId())) {
                         messagePreviewParams.quote = ChatActivity.ReplyQuote.from(msg, messagePreviewParams.quoteStart, messagePreviewParams.quoteEnd);
                         onQuoteSelectedPart();
                     }
@@ -1713,7 +1718,10 @@ public class MessagePreviewView extends FrameLayout {
                         messageCell.setDrawSelectionBackground(groupedMessages == null);
                         messageCell.setChecked(true, groupedMessages == null, false);
 
-                        if (!messagePreviewParams.isSecret && messagePreviewParams.quote != null && isReplyMessageCell(messageCell) && !textSelectionHelper.isInSelectionMode()) {
+                        if (!messagePreviewParams.isSecret && messagePreviewParams.quote != null && isReplyMessageCell(messageCell)) {
+                            resolveRichQuoteRange(messageCell.getMessageObject());
+                        }
+                        if (!messagePreviewParams.isSecret && messagePreviewParams.quote != null && messagePreviewParams.quoteStart >= 0 && isReplyMessageCell(messageCell) && !textSelectionHelper.isInSelectionMode()) {
                             textSelectionHelper.select(messageCell, messagePreviewParams.quoteStart, messagePreviewParams.quoteEnd);
                             if (firstAttach) {
                                 scrollToQuoteStartY = offset(messageCell, messagePreviewParams.quoteStart, false);
@@ -1732,12 +1740,41 @@ public class MessagePreviewView extends FrameLayout {
                 return offset(cell, index, false);
             }
 
+            /** a rich quote restored from quote_rich (or outdated) has no selection range, find it in the message */
+            private void resolveRichQuoteRange(MessageObject msg) {
+                final ChatActivity.ReplyQuote quote = messagePreviewParams.quote;
+                if (!quote.isRich || msg == null || msg.richLayout == null || messagePreviewParams.quoteStart >= 0 && messagePreviewParams.quoteEnd > messagePreviewParams.quoteStart) {
+                    return;
+                }
+                final int[] range = quote.getText() == null ? null : RichQuote.findQuote(msg, quote.getText(), quote.richOffset);
+                if (range != null) {
+                    messagePreviewParams.quoteStart = range[0];
+                    messagePreviewParams.quoteEnd = range[1];
+                } else {
+                    messagePreviewParams.quoteStart = 0;
+                    messagePreviewParams.quoteEnd = Math.min(MessagesController.getInstance(currentAccount).config.quoteLengthMax.get(), ChatActivity.ReplyQuote.getFullLength(msg));
+                }
+            }
+
             private int offset(ChatMessageCell cell, int index, boolean lineBottom) {
                 if (cell == null) {
                     return 0;
                 }
                 MessageObject object = cell.getMessageObject();
                 if (object == null) {
+                    return 0;
+                }
+                if (object.richLayout != null) {
+                    cell.layoutTextXY(true);
+                    final RichMessageLayout rich = object.richLayout;
+                    for (int i = rich.textBlocks.size() - 1; i >= 0; --i) {
+                        final int charOffset = rich.textBlockCharOffsets.get(i);
+                        if (index < charOffset) continue;
+                        final Layout layout = rich.textBlocks.get(i).getLayout();
+                        if (layout == null) return 0;
+                        final int line = layout.getLineForOffset(Math.min(index - charOffset, layout.getText().length()));
+                        return cell.textY + rich.textBlocks.get(i).getY() + (lineBottom ? layout.getLineBottom(line) : layout.getLineTop(line));
+                    }
                     return 0;
                 }
                 int offsetY;
@@ -1954,6 +1991,10 @@ public class MessagePreviewView extends FrameLayout {
         animate().alpha(1f).scaleX(1f).setDuration(ChatListItemAnimator.DEFAULT_DURATION).setInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR).scaleY(1f);
 
         updateColors();
+        if (one.axgram.core.settings.AxPluginHooks.hasConstructorHook("messagePreviewConstructed")) {
+            one.axgram.core.settings.AxPluginHooks.constructorFinished("messagePreviewConstructed", this, context, chatActivity,
+                    iBlur3Factory, params, user, chat, currentAccount, resourcesProvider, startTab, showOutdatedQuote);
+        }
     }
 
     private void updateColors() {
@@ -2030,7 +2071,7 @@ public class MessagePreviewView extends FrameLayout {
 
     }
 
-    public static class TabsView extends View {
+    public static class TabsView extends View implements Theme.Colorable {
         private static class Tab {
             final int id;
             final Text text;
@@ -2057,6 +2098,10 @@ public class MessagePreviewView extends FrameLayout {
             super(context);
             this.resourcesProvider = resourcesProvider;
 
+            computeColors();
+        }
+
+        private void computeColors() {
             if (Theme.isCurrentThemeDark()) {
                 color = 0x90ffffff;
                 selectedColor = 0xb0ffffff;
@@ -2077,6 +2122,21 @@ public class MessagePreviewView extends FrameLayout {
                 selectedColor = Theme.adaptHue(0xe5434e3b, wallpaperColor);
                 bgPaint.setColor(Theme.adaptHue(0x30939C78, wallpaperColor));
             }
+        }
+
+        @Override
+        public void updateColors() {
+            try {
+                computeColors();
+                invalidate();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_chat_wallpaper);
         }
 
         public int getColor() {
@@ -2220,12 +2280,33 @@ public class MessagePreviewView extends FrameLayout {
         return Theme.getColor(key, resourcesProvider);
     }
 
-    private class ActionBar extends FrameLayout {
+    private class ActionBar extends FrameLayout implements Theme.Colorable {
         private Theme.ResourcesProvider resourcesProvider;
 
         private boolean forward;
         private final AnimatedTextView.AnimatedTextDrawable title;
         private final AnimatedTextView.AnimatedTextDrawable subtitle;
+
+        @Override
+        public void updateColors() {
+            try {
+                if (title != null) {
+                    title.setTextColor(Theme.getColor(Theme.key_actionBarDefaultTitle, resourcesProvider));
+                }
+                if (subtitle != null) {
+                    subtitle.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubtitle, resourcesProvider));
+                }
+                invalidate();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_actionBarDefaultTitle);
+            colors.add(Theme.key_actionBarDefaultSubtitle);
+        }
 
         public ActionBar(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
@@ -2329,7 +2410,7 @@ public class MessagePreviewView extends FrameLayout {
                         msg = page.getReplyMessage(msg);
                         if (msg != null) {
                             messagePreviewParams.quoteStart = 0;
-                            messagePreviewParams.quoteEnd = Math.min(MessagesController.getInstance(currentAccount).quoteLengthMax, msg.messageOwner.message.length());
+                            messagePreviewParams.quoteEnd = Math.min(MessagesController.getInstance(currentAccount).config.quoteLengthMax.get(), ChatActivity.ReplyQuote.getFullLength(msg));
                             messagePreviewParams.quote = ChatActivity.ReplyQuote.from(msg, messagePreviewParams.quoteStart, messagePreviewParams.quoteEnd);
                             final View cell = page.getReplyMessageCell();
                             if (cell instanceof ChatMessageCell) {
@@ -2359,8 +2440,9 @@ public class MessagePreviewView extends FrameLayout {
         return false;
     }
 
-    public static class ToggleButton extends View {
+    public static class ToggleButton extends View implements Theme.Colorable {
         AnimatedTextView.AnimatedTextDrawable textDrawable;
+        private final Theme.ResourcesProvider resourcesProvider;
         RLottieToggleDrawable iconDrawable;
 
         private boolean first = true;
@@ -2378,8 +2460,9 @@ public class MessagePreviewView extends FrameLayout {
 
             this.text1 = text1;
             this.text2 = text2;
+            this.resourcesProvider = resourcesProvider;
 
-            setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), Theme.RIPPLE_MASK_ALL));
+            ThemeBind.selectorBackground(this, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
 
             textDrawable = new AnimatedTextView.AnimatedTextDrawable(true, true, true);
             textDrawable.setAnimationProperties(.35f, 0, 300, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -2394,7 +2477,24 @@ public class MessagePreviewView extends FrameLayout {
             textDrawable.setOverrideFullWidth(minWidth);
 
             iconDrawable = new RLottieToggleDrawable(this, iconRes1, iconRes2);
-            iconDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            ThemeBind.drawableColorFilter(this, iconDrawable, Theme.key_actionBarDefaultSubmenuItemIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
+        }
+
+        @Override
+        public void updateColors() {
+            try {
+                if (textDrawable != null) {
+                    textDrawable.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
+                    invalidate();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_actionBarDefaultSubmenuItem);
         }
 
         public void setState(boolean state1, boolean animated) {
@@ -2482,13 +2582,13 @@ public class MessagePreviewView extends FrameLayout {
 
         // R.raw.media_shrink, R.raw.media_enlarge
         public RLottieToggleDrawable(View view, int state1Res, int state2Res) {
-            state1 = new RLottieDrawable(state1Res, "" + state1Res, dp(24), dp(24));
+            state1 = new RLottieDrawable(state1Res, dp(24), dp(24));
             state1.setMasterParent(view);
             state1.setAllowDecodeSingleFrame(true);
             state1.setPlayInDirectionOfCustomEndFrame(true);
             state1.setAutoRepeat(0);
 
-            state2 = new RLottieDrawable(state2Res, "" + state2Res, dp(24), dp(24));
+            state2 = new RLottieDrawable(state2Res, dp(24), dp(24));
             state2.setMasterParent(view);
             state2.setAllowDecodeSingleFrame(true);
             state2.setPlayInDirectionOfCustomEndFrame(true);

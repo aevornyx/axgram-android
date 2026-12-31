@@ -1,0 +1,31 @@
+from base_plugin import BasePlugin, HookResult, HookStrategy
+
+__id__ = "ax_hook_smoke"
+__name__ = "AxGram Hook Smoke Test"
+__description__ = "Local test. An exact .axhook draft is cancelled; the plugin never sends a message."
+__version__ = "1.0"
+
+
+class SmokeTest(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.add_hook("TL_messages_getHistory")
+
+    def on_send_message_hook(self, account, params):
+        if params.message == ".axhook":
+            try:
+                from ui.bulletin import BulletinHelper
+
+                BulletinHelper.show_info("AxGram intercepted the test draft")
+            except Exception:
+                self.logger.exception("Could not display draft interception notice")
+            return HookResult(HookStrategy.CANCEL)
+        return HookResult()
+
+    def pre_request_hook(self, request_name, account, request):
+        self.logger.info("History request observed for account slot %d", account)
+        return HookResult()
+
+    def post_request_hook(self, request_name, account, response, error):
+        self.logger.info("History request completed for account slot %d", account)
+        return HookResult()

@@ -13,6 +13,7 @@
 #include <openssl/bn.h>
 #include <openssl/pem.h>
 #include <openssl/aes.h>
+#include <openssl/aes_ige.h>
 #include <memory.h>
 #include <inttypes.h>
 #include "Datacenter.h"
@@ -531,6 +532,10 @@ void Datacenter::replaceAddresses(std::vector<TcpAddress> &newAddresses, uint32_
                 currentPortNumIpv4 = 0;
             }
         }
+    }
+    ConnectionsManager &manager = ConnectionsManager::getInstance(instanceNum);
+    if (manager.engineMode) {
+        manager.engineApplyAddresses(datacenterId);
     }
 }
 

@@ -104,7 +104,11 @@ public class FolderIconHelper {
     }
 
     public static int getIconWidth() {
-        return AndroidUtilities.dp(21);
+        return AndroidUtilities.dp(28);
+    }
+
+    public static int getPaddingTab() {
+        return AndroidUtilities.dp(AxCoreConfig.tabsTitleType.Int() == AxLegacyConfig.TITLE_TYPE_ICON ? 16 : 24);
     }
 
     public static int getPadding() {
@@ -120,13 +124,6 @@ public class FolderIconHelper {
             result = getIconWidth() + getPadding();
         }
         return result;
-    }
-
-    public static int getPaddingTab() {
-        if (AxCoreConfig.tabsTitleType.Int() != AxLegacyConfig.TITLE_TYPE_ICON) {
-            return AndroidUtilities.dp(24);
-        }
-        return AndroidUtilities.dp(16);
     }
 
     public static int getTabIcon(String emoji) {

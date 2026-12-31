@@ -1,0 +1,27 @@
+<resources>
+    <string name="AxRelativeLastSeen">Показывать «был(а) 12 минут назад»</string>
+    <string name="AxLastSeenJustNow">был(а) только что</string>
+    <string name="AxLastSeenMinutes_zero">был(а) %1$d минут назад</string>
+    <string name="AxLastSeenMinutes_one">был(а) %1$d минуту назад</string>
+    <string name="AxLastSeenMinutes_two">был(а) %1$d минуты назад</string>
+    <string name="AxLastSeenMinutes_few">был(а) %1$d минуты назад</string>
+    <string name="AxLastSeenMinutes_many">был(а) %1$d минут назад</string>
+    <string name="AxLastSeenMinutes_other">был(а) %1$d минут назад</string>
+    <string name="AxVoiceShowText">Показать расшифровку</string>
+    <string name="AxVoiceCloudFailed">Telegram не вернул расшифровку. Распознавание на устройстве недоступно. Попробуйте позже.</string>
+    <string name="AxVoiceDeviceFailed">Не удалось обработать запись на устройстве. Проверьте загрузку аудио и языковых моделей.</string>
+    <string name="AxVoiceLanguage">Язык не определён. Проверьте загруженные языки распознавания речи.</string>
+    <string name="AxRoundSettings">Видеосообщения</string>
+    <string name="AxRoundExposure">Экспозиция</string>
+    <string name="AxRoundDefault">Авто</string>
+    <string name="AxRoundPicker">Выбор камеры до записи</string>
+    <string name="AxRoundPickerHint">Коснитесь значка кружка, чтобы выбрать камеру на одну запись. Удерживайте для съёмки.</string>
+    <string name="AxRoundFront">Передняя камера</string>
+    <string name="AxRoundBack">Задняя камера</string>
+    <string name="AxRoundFrontReady">Передняя камера. Зажмите кнопку для записи.</string>
+    <string name="AxRoundBackReady">Задняя камера. Зажмите кнопку для записи.</string>
+    <string name="AxRoundFrontStart">Снять на переднюю камеру</string>
+    <string name="AxRoundBackStart">Снять на заднюю камеру</string>
+    <string name="AxRoundToVoice">Перейти к микрофону</string>
+    <string name="AxChannelPreview">Новости и обновления AxGram</string>
+</resources>

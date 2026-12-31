@@ -331,6 +331,16 @@ public class BackupImageView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("backupImageFrame")) {
+            axOriginalOnDraw(canvas);
+            return;
+        }
+        one.axgram.core.settings.AxPluginHooks.runMethodHook("backupImageFrame", this, Void.class,
+                new Class<?>[]{Canvas.class}, new Object[]{canvas},
+                axValues -> { axOriginalOnDraw((Canvas) axValues[0]); return null; });
+    }
+
+    private void axOriginalOnDraw(Canvas canvas) {
         ImageReceiver imageReceiver = animatedEmojiDrawable != null ? animatedEmojiDrawable.getImageReceiver() : this.imageReceiver;
         if (imageReceiver == null) {
             return;

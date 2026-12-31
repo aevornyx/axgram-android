@@ -3,23 +3,22 @@ package one.axgram.core.cc
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
+import org.junit.Assert.assertEquals
+import org.robolectric.annotation.Config
+import org.robolectric.RuntimeEnvironment
+import org.telegram.messenger.ApplicationLoader
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [35])
 class OpenCCTest {
 
     @Test
     fun ccTest() {
 
-        File("src/main/res/values-zh-rTW/strings_neko.xml").writeText(
-                CCConverter.get(CCTarget.TT)
-                        .convert(File("src/main/res/values-zh-rCN/strings_neko.xml").readText())
-        )
-
-        File("src/main/res/values-zh-rTW/strings_nekox.xml").writeText(
-                CCConverter.get(CCTarget.TT)
-                        .convert(File("src/main/res/values-zh-rCN/strings_nekox.xml").readText())
-        )
+        ApplicationLoader.applicationContext = RuntimeEnvironment.getApplication()
+        val converter = CCConverter.get(CCTarget.TT)
+        assertEquals("中國語言", converter.convert("中国语言"))
+        assertEquals("AxGram 13", converter.convert("AxGram 13"))
 
 
     }

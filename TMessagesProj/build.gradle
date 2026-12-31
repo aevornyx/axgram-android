@@ -4,7 +4,70 @@ apply plugin: "org.jetbrains.kotlin.plugin.serialization"
 apply plugin: "io.objectbox"
 
 apply plugin: 'org.telegram.lottie-meta'
+apply plugin: 'org.telegram.build-plugin'
+apply plugin: 'org.telegram.build-app-plugin'
 apply plugin: 'idea'
+
+def legacyPluginsPreview = providers.gradleProperty('axPluginsPreview').isPresent()
+def axEdition = providers.gradleProperty('axEdition').orElse(legacyPluginsPreview ? 'full' : 'lite').get()
+if (!(axEdition in ['lite', 'full'])) {
+    throw new GradleException("axEdition must be lite or full")
+}
+def axFull = axEdition == 'full'
+def axStage = legacyPluginsPreview || providers.gradleProperty('axStage').isPresent()
+// Explicit opt-in for the signed Android beta. Lite must never bundle ART or Python.
+def axDistribution = providers.gradleProperty('axDistributionBeta').isPresent()
+if (axDistribution && axStage) throw new GradleException('Distribution cannot use stage identity')
+def axTestArt = providers.gradleProperty('axTestArt').isPresent()
+if (axTestArt && (!axStage || !axFull)) throw new GradleException('axTestArt requires Full stage')
+def axArt = axTestArt || (axDistribution && axFull)
+if (axArt) {
+    def libs = [
+        'ax-core.aar': '2cfe064fe6609ebbc17a3582521707f09a3e85f4f344b7c93527cc4fdcf232ee'
+    ]
+    libs.each { name, hash ->
+        def lib = rootProject.file("TMessagesProj/ax-plugin-libs/$name")
+        if (!lib.isFile() || java.security.MessageDigest.getInstance('SHA-256').digest(lib.bytes).encodeHex().toString() != hash) {
+            throw new GradleException("Expected pinned AxGram dependency: $name")
+        }
+        dependencies { implementation files(lib) }
+    }
+}
+def axJavaCapacity = providers.fileContents(layout.projectDirectory.file('src/main/java/one/axgram/core/AxAccountSlots.java')).asText.get()
+def axNativeCapacity = providers.fileContents(layout.projectDirectory.file('jni/tgnet/Defines.h')).asText.get()
+def axCapacity = (axJavaCapacity =~ /\bCAPACITY\s*=\s*(\d+);/)[0][1]
+if (!(axNativeCapacity =~ /(?m)^#define MAX_ACCOUNT_COUNT\s+${axCapacity}\s*$/)) {
+    throw new GradleException('AxGram account slot counts in Java and tgnet must match')
+}
+if (axFull) {
+    apply plugin: 'com.chaquo.python'
+    chaquopy {
+        defaultConfig {
+            version = '3.11'
+            pip {
+                install 'cachetools==5.5.2'
+                install 'beautifulsoup4==4.13.4'
+                install 'debugpy==1.8.22'
+                install 'humanize==4.12.3'
+                install 'lxml==5.3.0'
+                install 'packaging==25.0'
+                install 'pillow==11.0.0'
+                install 'PyYAML==6.0.3'
+                install 'requests==2.32.4'
+                install 'tinydb==4.8.2'
+            }
+            pyc {
+                src = false
+                pip = false
+            }
+        }
+    }
+    androidComponents {
+        beforeVariants(selector().withBuildType('release')) { variant ->
+            variant.enable = false
+        }
+    }
+}
 
 idea {
     module {
@@ -19,7 +82,7 @@ idea {
 }
 
 def verName = APP_VERSION_NAME
-def verCode = 1271
+def verCode = 1279
 
 
 def officialVer = APP_VERSION_NAME
@@ -54,14 +117,17 @@ def pwd = null
 def axgram_build_args = System.getenv("AXGRAM_BUILD_ARGS")
 def disableCMakeRelWithDebInfo = System.getenv("COMPILE_NATIVE") == null
 
+def axLocalDir = (axStage || axDistribution) && providers.gradleProperty('axStageConfigDir').isPresent()
+        ? rootProject.file(providers.gradleProperty('axStageConfigDir').get()) : rootProject.projectDir
+def axLocalProperties = new File(axLocalDir, 'local.properties')
 Properties properties
 def base64 = System.getenv("LOCAL_PROPERTIES")
 if (base64 != null && !base64.isBlank()) {
     properties = new Properties()
     properties.load(new ByteArrayInputStream(Base64.decoder.decode(base64)))
-} else if (project.rootProject.file("local.properties").exists()) {
+} else if (axLocalProperties.exists()) {
     properties = new Properties()
-    properties.load(project.rootProject.file("local.properties").newDataInputStream())
+    properties.load(axLocalProperties.newDataInputStream())
 }
 
 if (properties != null) {
@@ -87,19 +153,31 @@ def nativeTarget = System.getenv("NATIVE_TARGET")
 if (nativeTarget == null) nativeTarget = ""
 
 android {
-    compileSdkVersion 35
-    buildToolsVersion '35.0.0'
+    compileSdkVersion 36
+    buildToolsVersion '36.0.0'
     ndkVersion rootProject.ext.ndkVersion // 27.2.12479018
 
-    defaultConfig.applicationId = "one.axgram.android"
+    defaultConfig.applicationId = axStage ? "one.axgram.android.stage1" : "one.axgram.android"
 
     sourceSets {
-
+        // Telegram 13 replaced these implementations. They reference removed Camera2 and blur APIs.
+        [main, debug, release].each { variant ->
+            variant.java.exclude '**/Components/InstantCameraView.java',
+                    '**/blur3/drawable/BlurredBackgroundDrawableRenderNode.java',
+                    '**/one/axgram/core/helpers/CloudSettingsHelper.java'
+        }
         main {
             assets.srcDirs = ["src/main/assets"]
+            if (axFull) {
+                java.srcDir "src/pluginPreview/java"
+                jniLibs.srcDir "src/pluginPreview/jniLibs"
+                assets.srcDir "src/pluginPreview/assets"
+                if (axArt) java.srcDir "src/axHooks/java"
+            }
         }
 
         debug {
+            if (axFull) manifest.srcFile "src/pluginPreview/AndroidManifest.xml"
             java {
                 srcDirs "src/main/java"
             }
@@ -109,6 +187,7 @@ android {
         }
 
         release {
+            if (axFull) manifest.srcFile "src/pluginPreview/AndroidManifest.xml"
             java {
                 srcDirs "src/main/java"
             }
@@ -131,8 +210,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
 
         coreLibraryDesugaringEnabled true
     }
@@ -140,7 +219,10 @@ android {
     splits {
 
         abi {
-            if (targetTask.contains("fdroid")) {
+            if (axFull) {
+                enable false
+                universalApk false
+            } else if (targetTask.contains("fdroid")) {
                 enable false
                 universalApk true
             } else {
@@ -161,9 +243,16 @@ android {
         // AxGram: ключ Google Maps — свой, из local.properties. Пусто = карты
         // работают через провайдера Telegram, приложение не падает.
         resValue 'string', 'MAPS_V2_API', (properties?.getProperty("MAPS_V2_API") ?: System.getenv("MAPS_V2_API") ?: "")
-        minSdkVersion 21
+        minSdkVersion(axFull ? 24 : 23)
+        if (axFull) {
+            ndk { abiFilters 'arm64-v8a' }
+        }
+        buildConfigField "boolean", "AX_PLUGINS_ENABLED", axFull.toString()
+        buildConfigField "boolean", "AX_DISTRIBUTION_BETA", axDistribution.toString()
+        buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
+        buildConfigField "boolean", "DEBUG_VERSION", "false"
         //noinspection ExpiredTargetSdkVersion,OldTargetApi
-        targetSdkVersion 35
+        targetSdkVersion 36
 
         versionName verName
         versionCode verCode
@@ -187,7 +276,8 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-21' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                targets 'tmessages.49', 'twidget'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
             }
         }
     }
@@ -199,7 +289,7 @@ android {
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     testOptions {
@@ -208,7 +298,7 @@ android {
 
     signingConfigs {
         release {
-            storeFile project.file("release.keystore")
+            storeFile new File(axLocalDir, "TMessagesProj/release.keystore")
             storePassword keystorePwd
             keyAlias alias
             keyPassword pwd
@@ -247,6 +337,7 @@ android {
     packagingOptions {
         jniLibs {
             excludes += ['/fabric/**', '/META-INF/native-image/**']
+            if (axArt) pickFirsts += ["**/libc++_shared.so"]
             useLegacyPackaging true
         }
         resources {
@@ -259,7 +350,10 @@ android {
         pickFirst "lib/arm64-v8a/$lib"
     }
 
+    androidResources { noCompress += 'pack' }
     buildFeatures {
+        aidl true
+        resValues true
         buildConfig true
     }
 
@@ -293,10 +387,13 @@ android {
 
     applicationVariants.configureEach { variant ->
         variant.outputs.configureEach { output ->
-            String gramName = "AxGram"
+            String gramName = axStage ? "AxGram-Test" : "AxGram"
             // AxGram: без скобок — GitHub запрещает их в именах файлов релиза
             // и молча заменяет точками, из-за чего апдейтер не узнаёт свой файл.
             String first = String.format("%s-v%s-%s", gramName, versionName, versionCode)
+            if (axFull) {
+                first += "-full-arm64-v8a"
+            }
             String name = outputFileName.replace("TMessagesProj", first)
             name = name.replace("-release", "")
             outputFileName = name
@@ -332,7 +429,15 @@ dependencies {
 
     compileOnly 'org.checkerframework:checker-qual:2.5.2'
     compileOnly 'org.checkerframework:checker-compat-qual:2.5.0'
-    implementation "com.google.firebase:firebase-messaging:$fcmVersion"
+    api platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'com.google.firebase:firebase-pnv'
+    implementation 'com.google.firebase:firebase-appindexing:20.0.0'
+    implementation 'co.nstant.in:cbor:0.9'
+    implementation 'com.neovisionaries:nv-websocket-client:2.14'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.collection:collection:1.4.2'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.0.0'
     implementation 'com.google.android.gms:play-services-maps:18.1.0'
     implementation 'com.google.android.gms:play-services-auth:20.4.0'
     implementation 'com.google.android.gms:play-services-vision:20.1.3'
@@ -343,7 +448,7 @@ dependencies {
     implementation 'com.stripe:stripe-android:2.0.2'
     // add for auto translate
     implementation 'com.google.mlkit:language-id:17.0.6'
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.code.gson:gson:2.11.0'
     implementation 'com.google.guava:guava:31.1-android'
     implementation 'com.google.android.play:integrity:1.3.0'
@@ -363,7 +468,13 @@ dependencies {
     implementation("io.noties.markwon:ext-latex:4.6.2") {
         exclude group: 'ru.noties', module: 'jlatexmath-android'
     }
-    api project(':jlatexmath')
+    api project(':TMessagesProj_Modules:jlatexmath')
+    api project(':TMessagesProj_Modules:webrtc')
+    api 'androidx.media3:media3-exoplayer:1.11.1'
+    api 'androidx.media3:media3-exoplayer-dash:1.11.1'
+    api 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    api 'androidx.media3:media3-decoder-ffmpeg:1.11.1'
+    api 'androidx.media3:media3-session:1.11.1'
 
 //    implementation 'com.google.mlkit:translate:17.0.3'
 
@@ -405,6 +516,10 @@ dependencies {
     // openpgp
     implementation project(":openpgp-api")
 
+    if (axFull) {
+        implementation files('ax-plugin-libs/dexmaker-2.28.6.jar',
+                'ax-plugin-libs/dalvik-dx-9.0.0_r3.jar', 'ax-plugin-libs/mvel2-2.5.4.Final.jar')
+    }
     compileOnly fileTree("libs")
 
     // add for undo and redo
@@ -420,6 +535,10 @@ dependencies {
 }
 
 apply plugin: "com.google.gms.google-services"
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xmaxerrs', '500']
+}
 
 // AxGram: блок настроек Sentry удалён вместе с плагином —
 // отчёты о падениях наружу не отправляются.

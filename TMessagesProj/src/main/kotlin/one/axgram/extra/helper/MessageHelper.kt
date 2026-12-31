@@ -31,9 +31,12 @@ import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MediaController
 import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.MessageObject
+import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
+import org.telegram.messenger.browser.Browser
+import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.TLRPC.Chat
 import org.telegram.tgnet.TLRPC.TL_messageEntityBankCard
 import org.telegram.tgnet.TLRPC.TL_messageEntityBotCommand
@@ -42,13 +45,13 @@ import org.telegram.tgnet.TLRPC.TL_messageEntityEmail
 import org.telegram.tgnet.TLRPC.TL_messageEntityHashtag
 import org.telegram.tgnet.TLRPC.TL_messageEntityMention
 import org.telegram.tgnet.TLRPC.TL_messageEntityPhone
-import org.telegram.tgnet.TLRPC.TL_messageEntitySpoiler
 import org.telegram.tgnet.TLRPC.TL_messageEntityUrl
 import org.telegram.tgnet.TLRPC.TL_messageMediaPoll
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.ChatActivity
 import org.telegram.ui.Components.ColoredImageSpan
 
+import one.axgram.core.AxCoreConfig
 import one.axgram.core.utils.UIUtil.runOnIoDispatcher
 import one.axgram.extra.AxConfig
 
@@ -132,7 +135,7 @@ object MessageHelper {
                     addFileToClipboard(file2, callback)
                 }
             }
-        } catch (ignored: java.lang.Exception) {
+        } catch (_: java.lang.Exception) {
         }
     }
 
@@ -153,6 +156,24 @@ object MessageHelper {
         }
     }
 
+    // na: hide replies to blocked users, one level only; own messages always stay visible
+    @JvmStatic
+    fun isReplyToBlockedPeer(currentAccount: Int, obj: MessageObject?): Boolean {
+        if (obj?.messageOwner == null || obj.isOut || !AxCoreConfig.ignoreBlocked.Bool() || !AxConfig.ignoreBlockedReplies.Bool()) {
+            return false
+        }
+        val blockedPeers = MessagesController.getInstance(currentAccount).blockePeers
+        val reply = obj.replyMessageObject
+        if (reply?.messageOwner != null && reply.messageOwner !is TLRPC.TL_messageEmpty) {
+            val replyFrom = reply.fromChatId
+            if (replyFrom != 0L && blockedPeers.indexOfKey(replyFrom) >= 0) {
+                return true
+            }
+        }
+        val replyFromPeer = obj.messageOwner.reply_to?.reply_from?.from_id ?: return false
+        return blockedPeers.indexOfKey(MessageObject.getPeerId(replyFromPeer)) >= 0
+    }
+
     @JvmStatic
     fun showForwardDate(obj: MessageObject, orig: String): String {
         val date: Long = obj.messageOwner.fwd_from.date.toLong()
@@ -167,10 +188,11 @@ object MessageHelper {
         }
     }
 
+    @JvmStatic
     fun zalgoFilter(
-        text: String
+        text: String?
     ): String {
-        return zalgoFilter(text as CharSequence).toString()
+        return zalgoFilter(text as CharSequence?).toString()
     }
 
     fun zalgoFilter(
@@ -265,7 +287,7 @@ object MessageHelper {
 
     @JvmStatic
     fun isMessageObjectAutoTranslatable(messageObject: MessageObject): Boolean {
-        if (messageObject.messageOwner.translated || messageObject.translating || messageObject.isOutOwner) {
+        if (messageObject.translated || messageObject.translating || messageObject.isOutOwner) {
             return false
         }
         return if (messageObject.isPoll) {
@@ -614,5 +636,18 @@ object MessageHelper {
             Log.e("GifEncoder", "Error creating GIF: $e")
             false
         }
+    }
+
+    fun openWalletInExplorer(context: Context?, currentAccount: Int, address: String?) {
+        if (context == null || TextUtils.isEmpty(address)) {
+            return
+        }
+        var baseUrl = MessagesController.getInstance(currentAccount).config.tonBlockchainExplorerUrl.get()
+        if (baseUrl.isNullOrEmpty()) {
+            baseUrl = "https://tonviewer.com/"
+        } else if (!baseUrl.endsWith("/")) {
+            baseUrl += "/";
+        }
+        Browser.openUrl(context, baseUrl + Uri.encode(address))
     }
 }

@@ -9,8 +9,6 @@ import android.graphics.BitmapShader;
 import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.ComposeShader;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -64,14 +62,10 @@ public class ProfileGalleryBlurView extends View {
     private boolean sizeChanged = false;
     private boolean needNewFrame = false;
 
-    private ProfileActionsView actionsView;
-    private ProfileSuggestionView suggestionView;
-    private ProfileMusicView musicView;
-    private boolean shouldBlurActions;
-    private RenderNode blurNode, actionsBlurNode;
+    private RenderNode blurNode;
 
-    private final SizeNotifierFrameLayout.IViewWithInvalidateCallback[] listeners =
-            new SizeNotifierFrameLayout.IViewWithInvalidateCallback[3];
+    private final IViewWithInvalidateCallback[] listeners =
+            new IViewWithInvalidateCallback[3];
 
     private final AnimatedFloat alpha = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.DEFAULT);
 
@@ -113,7 +107,6 @@ public class ProfileGalleryBlurView extends View {
         super(context);
         alpha.set(1f, true);
 
-        usingRenderNode &= SharedConfig.useNewBlur;
         if (usingRenderNode) {
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             return;
@@ -137,18 +130,6 @@ public class ProfileGalleryBlurView extends View {
 
     public boolean isUsingRenderNode() {
         return usingRenderNode;
-    }
-
-    public void setActionsView(ProfileActionsView actionsView) {
-        this.actionsView = actionsView;
-    }
-
-    public void setSuggestionView(ProfileSuggestionView suggestionView) {
-        this.suggestionView = suggestionView;
-    }
-
-    public void setMusicView(ProfileMusicView musicView) {
-        this.musicView = musicView;
     }
 
     private void swap(int from, int to, int clear) {
@@ -221,14 +202,7 @@ public class ProfileGalleryBlurView extends View {
                 blurNode.discardDisplayList();
                 blurNode = null;
             }
-            if (actionsBlurNode != null) {
-                actionsBlurNode.discardDisplayList();
-                actionsBlurNode = null;
-            }
         }
-        actionsView = null;
-        suggestionView = null;
-        musicView = null;
         synchronized (lock) {
             for (int i = 0; i < 3; i++) {
                 if (nextFrame[i] != null) {
@@ -390,8 +364,8 @@ public class ProfileGalleryBlurView extends View {
             frame.ready();
         }
         if (index == 0 || (offset != 0 && index == 1)) {
-            if (view instanceof SizeNotifierFrameLayout.IViewWithInvalidateCallback) {
-                listeners[index] = (SizeNotifierFrameLayout.IViewWithInvalidateCallback) view;
+            if (view instanceof IViewWithInvalidateCallback) {
+                listeners[index] = (IViewWithInvalidateCallback) view;
             } else {
                 listeners[index] = null;
             }
@@ -450,16 +424,6 @@ public class ProfileGalleryBlurView extends View {
                 return;
             }
         }
-        if (actionsView != null) {
-            actionsView.drawingBlur(false);
-        }
-        if (suggestionView != null) {
-            suggestionView.drawingBlur(false);
-        }
-        if (musicView != null) {
-            musicView.drawingBlur(false);
-        }
-
         boolean shouldCapture = needNewFrame || sizeChanged || loopInvalidate ||
                 (paints[0].getShader() == null && paints[1].getShader() == null && !isBluring);
         if (shouldCapture) {
@@ -538,28 +502,6 @@ public class ProfileGalleryBlurView extends View {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
-    private void initActionsRenderNode() {
-        if (actionsView == null && suggestionView == null && musicView == null) {
-            shouldBlurActions = false;
-            return;
-        }
-
-        if (actionsBlurNode == null) {
-            actionsBlurNode = new RenderNode("profileActionsBlurNode");
-
-            ColorMatrix colorMatrix = new ColorMatrix();
-            AndroidUtilities.adjustSaturationColorMatrix(colorMatrix, .65f);
-            AndroidUtilities.multiplyBrightnessColorMatrix(colorMatrix, .5f);
-
-            actionsBlurNode.setRenderEffect(//RenderEffect.createChainEffect(
-//                    RenderEffect.createBlurEffect(8, 2, Shader.TileMode.CLAMP),
-                RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(colorMatrix))
-            /*)*/);
-        }
-        shouldBlurActions = true;
-    }
-
-    @RequiresApi(api = Build.VERSION_CODES.S)
     public void drawRenderNode(Canvas canvas, float width) {
         initRenderNode();
 
@@ -567,7 +509,7 @@ public class ProfileGalleryBlurView extends View {
         if (listeners[1] != null) listeners[1].listenInvalidate(null);
 
         float scale = getRenderNodeScale();
-        blurNode.setPosition(0, 0, (int) (width / scale), (int) ((size + actionSize) / scale));
+        blurNode.setPosition(0, 0, (int) Math.ceil(width / scale), (int) Math.ceil((size + actionSize) / scale));
         RecordingCanvas recordingCanvas = blurNode.beginRecording();
         recordingCanvas.scale(1f / scale, 1f / scale);
 
@@ -590,10 +532,6 @@ public class ProfileGalleryBlurView extends View {
         canvas.scale(width / blurNode.getWidth(), (float) (size + actionSize) / blurNode.getHeight());
         canvas.drawRenderNode(blurNode);
         canvas.restore();
-
-        if (getVisibility() == View.VISIBLE && getAlpha() > 0f) {
-            captureActionsBlurRenderNode(width, null, 1f, size);
-        }
     }
 
     private void drawViewWithRenderNode(Canvas recordingCanvas, int index) {
@@ -614,8 +552,8 @@ public class ProfileGalleryBlurView extends View {
             recordingCanvas.restore();
         }
 
-        if (drawingView instanceof SizeNotifierFrameLayout.IViewWithInvalidateCallback) {
-            listeners[index] = (SizeNotifierFrameLayout.IViewWithInvalidateCallback) drawingView;
+        if (drawingView instanceof IViewWithInvalidateCallback) {
+            listeners[index] = (IViewWithInvalidateCallback) drawingView;
             listeners[index].listenInvalidate(invalidateTask);
         } else {
             listeners[index] = null;
@@ -631,7 +569,7 @@ public class ProfileGalleryBlurView extends View {
         float scale = getRenderNodeScale() * openingScale;
         initRenderNode();
 
-        blurNode.setPosition(0, 0, (int) (width / scale), (int) ((croppedSize + actionSize) / scale));
+        blurNode.setPosition(0, 0, (int) Math.ceil(width / scale), (int) Math.ceil((croppedSize + actionSize) / scale));
         final RecordingCanvas recordingCanvas = blurNode.beginRecording();
         recordingCanvas.scale(1f / scale, 1f / scale);
 
@@ -650,58 +588,6 @@ public class ProfileGalleryBlurView extends View {
         canvas.translate(0f, -scaledSize);
         canvas.scale(scale, scale);
         canvas.drawRenderNode(blurNode);
-
-        captureActionsBlurRenderNode(width, avatarImageView, openingScale, croppedSize);
-    }
-
-    @RequiresApi(api = Build.VERSION_CODES.S)
-    private void captureActionsBlurRenderNode(float width, ProfileActivity.AvatarImageView avatarImageView, float openingScale, float size) {
-        initActionsRenderNode();
-
-        if (!shouldBlurActions) {
-            if (actionsView != null) {
-                actionsView.drawingBlur(false);
-            }
-            if (suggestionView != null) {
-                suggestionView.drawingBlur(false);
-            }
-            if (musicView != null) {
-                musicView.drawingBlur(false);
-            }
-            return;
-        }
-
-        float outScale = 8f;
-        float scale = getRenderNodeScale() * openingScale * outScale;
-        actionsBlurNode.setPosition(0, 0, (int) Math.ceil(width / scale), (int) ((size + actionSize) / scale));
-        RecordingCanvas recordingCanvas = actionsBlurNode.beginRecording();
-        recordingCanvas.scale(1f / outScale, 1f / outScale);
-        recordingCanvas.drawRenderNode(blurNode);
-        actionsBlurNode.endRecording();
-        actionsBlurNode.setAlpha(alpha.set(1f));
-
-        scale = width / actionsBlurNode.getWidth();
-        if (actionsView != null) {
-            if (avatarImageView != null) {
-                actionsView.drawingBlur(actionsBlurNode, avatarImageView, scale / openingScale, -size);
-            } else {
-                actionsView.drawingBlur(actionsBlurNode, null, scale, -size);
-            }
-        }
-        if (suggestionView != null) {
-            if (avatarImageView != null) {
-                suggestionView.drawingBlur(actionsBlurNode, avatarImageView, scale / openingScale, -size);
-            } else {
-                suggestionView.drawingBlur(actionsBlurNode, null, scale, -size);
-            }
-        }
-        if (musicView != null) {
-            if (avatarImageView != null) {
-                musicView.drawingBlur(actionsBlurNode, avatarImageView, scale / openingScale, -size + dp(22));
-            } else {
-                musicView.drawingBlur(actionsBlurNode, null, scale, -size + dp(22));
-            }
-        }
     }
 
     private void drawOpeningImageRenderNode(

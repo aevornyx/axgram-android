@@ -33,8 +33,8 @@ import one.axgram.core.appearance.AxAppearance;
 public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
     private int headerRow, lightRow, darkRow, systemRow, navigationRow, infoRow, dividerRow, restoreRow, telegramRow;
     private int accentRow, glassBlurRow, transparencyRow, wallpaperBlurRow, listWallpaperRow, resetStyleRow;
-    private int wallpaperPickerRow;
-    private int iconsRow;
+    private int wallpaperPickerRow, newsTabRow;
+    private int iconsRow, customPackRow;
 
     @Override
     protected String getActionBarTitle() {
@@ -54,7 +54,9 @@ public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
         darkRow = addRow("dark");
         systemRow = addRow("system");
         navigationRow = addRow("navigation");
+        newsTabRow = addRow("axNewsTab");
         iconsRow = addRow("icons");
+        customPackRow = addRow("customPack");
         accentRow = addRow("accent");
         glassBlurRow = addRow("glassBlur");
         transparencyRow = addRow("transparency");
@@ -75,6 +77,28 @@ public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
                     : position == darkRow ? AxAppearance.MODE_DARK : AxAppearance.MODE_SYSTEM);
         } else if (position == navigationRow) {
             AxAppearance.setGlassNavigation(!AxAppearance.useGlassNavigation());
+        } else if (position == newsTabRow) {
+            if (!getMessagesController().newsFeedAllowed()) return;
+            final org.telegram.messenger.UserConfig account = getUserConfig();
+            account.axShowNewsTab = !account.axShowNewsTab;
+            account.saveConfig(false);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(account.axShowNewsTab);
+            org.telegram.messenger.NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(org.telegram.messenger.NotificationCenter.callTabsVisibleToggled);
+            return;
+        } else if (position == customPackRow) {
+            if (!one.axgram.core.appearance.AxImportedIcons.activeName().isEmpty()) {
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle(one.axgram.core.appearance.AxImportedIcons.activeName())
+                    .setMessage("Вернуть встроенные иконки AxGram?")
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .setPositiveButton("Вернуть", (dialog, which) -> {
+                        one.axgram.core.appearance.AxImportedIcons.activate(null);
+                        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+                    }).show();
+            } else {
+                android.widget.Toast.makeText(getParentActivity(), "Выбери файл .icons в разделе «Плагины» → «Импортировать»", android.widget.Toast.LENGTH_LONG).show();
+            }
         } else if (position == iconsRow) {
             one.axgram.core.appearance.AxIconPack.setEnabled(!one.axgram.core.appearance.AxIconPack.enabled());
             if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(one.axgram.core.appearance.AxIconPack.enabled());
@@ -184,7 +208,7 @@ public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
             public int getItemViewType(int position) {
                 if (position == headerRow) return TYPE_HEADER;
                 if (position == lightRow || position == darkRow || position == systemRow) return TYPE_RADIO;
-                if (position == navigationRow || position == glassBlurRow || position == listWallpaperRow || position == iconsRow) return TYPE_CHECK;
+                if (position == newsTabRow || position == navigationRow || position == glassBlurRow || position == listWallpaperRow || position == iconsRow) return TYPE_CHECK;
                 if (position == infoRow) return TYPE_INFO_PRIVACY;
                 if (position == dividerRow) return TYPE_SHADOW;
                 return TYPE_SETTINGS;
@@ -193,6 +217,7 @@ public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
             @Override
             public boolean isEnabled(@NonNull RecyclerView.ViewHolder holder) {
                 int position = holder.getAdapterPosition();
+                if (position == newsTabRow) return getMessagesController().newsFeedAllowed();
                 if (position == restoreRow) return AxAppearance.hasPreviousTheme();
                 if (position == accentRow || position == glassBlurRow || position == wallpaperBlurRow || position == listWallpaperRow || position == resetStyleRow) return AxAppearance.isGlassTheme();
                 if (position == transparencyRow) return AxAppearance.isGlassTheme() && AxAppearance.glassBlurEnabled();
@@ -215,12 +240,21 @@ public final class AxAppearanceSettingsActivity extends BaseAxSettingsActivity {
                             AxAppearance.isGlassTheme() && AxAppearance.mode() == mode, true);
                 } else if (position == navigationRow) {
                     ((TextCheckCell) holder.itemView).setTextAndCheck(LocaleController.getString(R.string.AxAppearanceNavigation),
-                            AxAppearance.useGlassNavigation(), false);
+                            AxAppearance.useGlassNavigation(), true);
+                } else if (position == newsTabRow) {
+                    final boolean available = getMessagesController().newsFeedAllowed();
+                    ((TextCheckCell) holder.itemView).setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.AxNewsInsteadOfContacts),
+                            LocaleController.getString(available ? R.string.AxNewsTabAccount : R.string.AxNewsTabUnavailable),
+                            getMessagesController().axNewsTabShown(), true, false);
                 } else if (position == iconsRow) {
                     ((TextCheckCell) holder.itemView).setTextAndCheck(LocaleController.getString(R.string.AxAppearanceIcons),
                             one.axgram.core.appearance.AxIconPack.enabled(), true);
                 } else if (position == infoRow) {
                     ((TextInfoPrivacyCell) holder.itemView).setText(LocaleController.getString(R.string.AxAppearanceEffectsInfo));
+                } else if (position == customPackRow) {
+                    String name=one.axgram.core.appearance.AxImportedIcons.activeName();
+                    ((TextSettingsCell) holder.itemView).setTextAndValue("Набор иконок", name.isEmpty() ? "Встроенный" : name, true);
                 } else if (position == accentRow) {
                     int color = AxAppearance.accentColor();
                     ((TextSettingsCell) holder.itemView).setTextAndValue(LocaleController.getString(R.string.AxAppearanceAccent),

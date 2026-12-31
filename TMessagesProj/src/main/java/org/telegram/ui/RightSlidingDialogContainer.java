@@ -504,6 +504,16 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("slidingCanvas")) {
+            axOriginalDispatchDraw(canvas);
+            return;
+        }
+        one.axgram.core.settings.AxPluginHooks.runMethodHook("slidingCanvas", this, Void.class,
+                new Class<?>[]{Canvas.class}, new Object[]{canvas},
+                axValues -> { axOriginalDispatchDraw((Canvas) axValues[0]); return null; });
+    }
+
+    private void axOriginalDispatchDraw(Canvas canvas) {
         if (replaceAnimationInProgress) {
             setReplaceProgress(replacingFragment, currentFragment, replaceProgress);
             invalidate();

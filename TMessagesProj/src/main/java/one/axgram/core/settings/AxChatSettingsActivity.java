@@ -5,6 +5,7 @@ import static one.axgram.core.settings.BaseAxSettingsActivity.PARTIAL;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -26,6 +27,8 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.SimpleActionBarMenu;
+import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.EmptyCell;
@@ -57,6 +60,9 @@ import one.axgram.core.config.cell.ConfigCellTextCheck;
 import one.axgram.core.config.cell.ConfigCellTextDetail;
 import one.axgram.core.config.cell.ConfigCellTextInput;
 import one.axgram.core.helpers.remote.EmojiHelper;
+import one.axgram.core.settings.cell.DoubleTapCell;
+import one.axgram.core.settings.cell.InputAnimationStrengthSeekBar;
+import one.axgram.core.settings.cell.StickerShapeCell;
 import one.axgram.core.ui.PopupBuilder;
 import one.axgram.extra.AxConfig;
 import one.axgram.extra.helper.DoubleTap;
@@ -69,7 +75,36 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     // Sticker Size
     private final AbstractConfigCell header0 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("StickerSize")));
     private final AbstractConfigCell stickerSizeRow = cellGroup.appendCell(new ConfigCellCustom("StickerSize", ConfigCellCustom.CUSTOM_ITEM_StickerSize, true));
+    private final AbstractConfigCell hideTimeForStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideTimeForSticker));
+    private final AbstractConfigCell stickersOnlyShowReadRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRealHideTimeForSticker()));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
+
+    // Sticker Shape
+    private final AbstractConfigCell headerStickerShape = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("StickerShape", R.string.StickerShape)));
+    private final AbstractConfigCell stickerShapeRow = cellGroup.appendCell(new ConfigCellCustom("StickerShape", AxConfig.INSTANCE.getStickerShape(), ConfigCellCustom.CUSTOM_ITEM_StickerShape, true));
+    private final AbstractConfigCell dividerStickerShape = cellGroup.appendCell(new ConfigCellDivider());
+
+    // Messages
+    private final AbstractConfigCell headerMessages = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramMessages)));
+    private final AbstractConfigCell messagesPreviewRow = cellGroup.appendCell(new ConfigCellCustom("MessagePreview", ConfigCellCustom.CUSTOM_ITEM_MessagesPreview, false));
+    private final AbstractConfigCell showSeconds = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.showSeconds));
+    private final AbstractConfigCell showMessageIDRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowMessageID()));
+    private final AbstractConfigCell dateOfForwardMsgRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDateOfForwardedMsg()));
+    private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowForwardCount()));
+    private final AbstractConfigCell showEditedIconRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowEditedIcon()));
+    private final AbstractConfigCell customEditedMessageRow = cellGroup.appendCell(new ConfigCellTextInput(null, AxConfig.INSTANCE.getCustomEditedMessage(), "", null, null, false));
+    private final AbstractConfigCell showVoteCountBeforeVoteRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowVoteCountBeforeVote()));
+    private final AbstractConfigCell showSpoilersDirectlyRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.showSpoilersDirectly));
+    private final AbstractConfigCell disableLinkPreviewsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getGlobalDisableLinkPreviews()));
+    private final AbstractConfigCell hideSideShareButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getHideSideShareButton()));
+    private final AbstractConfigCell removeMessageTailRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRemoveMessageTail()));
+    private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerDoubleTap = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.DoubleTapAction)));
+    private final AbstractConfigCell doubleTapPreviewRow = cellGroup.appendCell(new ConfigCellCustom("DoubleTapAction", ConfigCellCustom.CUSTOM_ITEM_DoubleTap, false));
+    private final AbstractConfigCell doubleTapActionIncomingRow = cellGroup.appendCell(new ConfigCellCustom(AxConfig.INSTANCE.getDoubleTapActionIncoming(), CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell doubleTapActionOutgoingRow = cellGroup.appendCell(new ConfigCellCustom(AxConfig.INSTANCE.getDoubleTapActionOutgoing(), CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell dividerDoubleTap = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats
     private final AbstractConfigCell header1 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Chat")));
@@ -79,16 +114,14 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     private final AbstractConfigCell emojiSetsRow = cellGroup.appendCell(new ConfigCellCustom("EmojiSet", ConfigCellCustom.CUSTOM_ITEM_EmojiSet, true));
     private final AbstractConfigCell unreadBadgeOnBackButton = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.unreadBadgeOnBackButton));
     private final AbstractConfigCell sendCommentAfterForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.sendCommentAfterForward));
+    private final AbstractConfigCell addCommaAfterMentionRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAddCommaAfterMention()));
     private final AbstractConfigCell showRecentForwardTabRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowRecentForwardTab()));
-    private final AbstractConfigCell useChatAttachMediaMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.useChatAttachMediaMenu, LocaleController.getString("UseChatAttachEnterMenuNotice")));
     private final AbstractConfigCell disableLinkPreviewByDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableLinkPreviewByDefault, LocaleController.getString("DisableLinkPreviewByDefaultNotice")));
     private final AbstractConfigCell takeGIFasVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.takeGIFasVideo));
     private final AbstractConfigCell showSmallGifRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowSmallGIF()));
-    private final AbstractConfigCell showSeconds = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.showSeconds));
+    private final AbstractConfigCell alwaysSendVideosInHDRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAlwaysSendVideosInHD()));
     private final AbstractConfigCell showBottomActionsWhenSelectingRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.showBottomActionsWhenSelecting));
     private final AbstractConfigCell labelChannelUserRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.labelChannelUser));
-    private final AbstractConfigCell hideSendAsChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideSendAsChannel));
-    private final AbstractConfigCell showSpoilersDirectlyRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.showSpoilersDirectly));
     private final AbstractConfigCell messageMenuRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMenu", null, null, () -> {
         if (getParentActivity() == null) return;
         showMessageMenuAlert();
@@ -115,16 +148,12 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     }));
     private final AbstractConfigCell customGreatRow = cellGroup.appendCell(new ConfigCellTextInput(null, AxConfig.INSTANCE.getCustomGreat(), LocaleController.getString(R.string.CustomGreatHint), null,(input) -> input.isEmpty() ? (String) AxConfig.INSTANCE.getCustomGreat().defaultValue : input));
     private final AbstractConfigCell customPoorRow = cellGroup.appendCell(new ConfigCellTextInput(null, AxConfig.INSTANCE.getCustomPoor(), LocaleController.getString(R.string.CustomPoorHint), null,(input) -> input.isEmpty() ? (String) AxConfig.INSTANCE.getCustomPoor().defaultValue : input));
-    private final AbstractConfigCell showEditedIconRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowEditedIcon()));
-    private final AbstractConfigCell customEditedMessageRow = cellGroup.appendCell(new ConfigCellTextInput(null, AxConfig.INSTANCE.getCustomEditedMessage(), "", null));
     private final AbstractConfigCell showServicesTime = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowServicesTime()));
 //    private final AbstractConfigCell combineMessageRow = cellGroup.appendCell(new ConfigCellSelectBox(null, AxConfig.INSTANCE.getCombineMessage(), new String[]{
 //            LocaleController.getString("combineMessageEnabledWithReply", R.string.CombineMessageEnabledWithReply),
 //            LocaleController.getString("combineMessageEnabled", R.string.CombineMessageEnabled),
 //            LocaleController.getString("combineMessageDisabled", R.string.CombineMessageDisabled)
 //    }, null));
-    private final AbstractConfigCell dateOfForwardMsgRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDateOfForwardedMsg()));
-    private final AbstractConfigCell showMessageIDRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowMessageID()));
     private final AbstractConfigCell showPremiumStarInChatRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowPremiumStarInChat()));
     private final AbstractConfigCell showPremiumAvatarAnimationRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowPremiumAvatarAnimation()));
     private final AbstractConfigCell alwaysSaveChatOffsetRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAlwaysSaveChatOffset()));
@@ -139,7 +168,6 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
 //                    LocaleController.getString("MapPreviewProviderYandex", R.string.MapPreviewProviderYandex),
 //                    LocaleController.getString("MapPreviewProviderNobody", R.string.MapPreviewProviderNobody)
 //            }, null));
-    private final AbstractConfigCell doubleTapActionRow = cellGroup.appendCell(new ConfigCellCustom("DoubleTapAction", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell autoReplaceRepeatRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAutoReplaceRepeat()));
     private final AbstractConfigCell textStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("TextStyle", null, null, () -> {
         if (getParentActivity() == null) return;
@@ -158,19 +186,19 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
         }}));
     }));
     private final AbstractConfigCell disableZalgoSymbolsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getZalgoFilter(), LocaleController.getString("ZalgoFilterNotice", R.string.ZalgoFilterNotice)));
-    private final AbstractConfigCell quickToggleAnonymousRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getQuickToggleAnonymous(), LocaleController.getString("QuickToggleAnonymousNotice", R.string.QuickToggleAnonymousNotice)));
     private final AbstractConfigCell showOnlineStatusRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowOnlineStatus(), LocaleController.getString("ShowOnlineStatusNotice", R.string.ShowOnlineStatusNotice)));
+    private final AbstractConfigCell relativeLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRelativeLastSeen()));
     private final AbstractConfigCell showRecentOnlineStatusRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowRecentOnlineStatus()));
     private final AbstractConfigCell disableCustomWallpaperUserRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableCustomWallpaperUser()));
     private final AbstractConfigCell disableCustomWallpaperChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableCustomWallpaperChannel()));
     private final AbstractConfigCell coloredAdminTitleRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getColoredAdminTitle()));
     private final AbstractConfigCell disableRepeatInChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableRepeatInChannel()));
-    private final AbstractConfigCell showVoteCountBeforeVoteRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowVoteCountBeforeVote()));
     private final AbstractConfigCell dividerChat = cellGroup.appendCell(new ConfigCellDivider());
 
     // Interactions
     private final AbstractConfigCell headerInteractions = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("InteractionSettings")));
     private final AbstractConfigCell hideKeyboardOnChatScrollRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideKeyboardOnChatScroll));
+    private final AbstractConfigCell axRoundSettingsRow = cellGroup.appendCell(new one.axgram.core.config.cell.ConfigCellText("AxRoundSettings", () -> presentFragment(new org.telegram.ui.RoundVideoSettingsActivity())));
     private final AbstractConfigCell rearVideoMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.rearVideoMessages));
     private final AbstractConfigCell disableInstantCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableInstantCamera));
     private final AbstractConfigCell hideInstantCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getHideInstantCamera()));
@@ -199,7 +227,13 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
         }}));
     }));
     private final AbstractConfigCell disableSwipeToNextRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableSwipeToNext));
-    private final AbstractConfigCell disableChannelMuteButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableChannelMuteButton()));
+    private final AbstractConfigCell channelBottomButtonRow = cellGroup.appendCell(new ConfigCellSelectBox(null, AxConfig.INSTANCE.getChannelBottomButton(),
+            new String[]{
+                    LocaleController.getString(R.string.ChannelMuteNoCaps),
+                    LocaleController.getString(R.string.Discussion),
+                    LocaleController.getString(R.string.Hide),
+            }, null));
+    private final AbstractConfigCell hideChannelGiftButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getHideChannelGiftButton()));
     private final AbstractConfigCell disablePhotoSideActionRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disablePhotoSideAction));
     private final AbstractConfigCell disableClickProfileGalleryViewRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableClickProfileGalleryView()));
     private final AbstractConfigCell disableRemoteEmojiInteractionsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableRemoteEmojiInteractions));
@@ -224,34 +258,31 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     private final AbstractConfigCell disablePreviewVideoSoundShortcutRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisablePreviewVideoSoundShortcut(), LocaleController.getString(R.string.DisablePreviewVideoSoundShortcutNotice)));
     private final AbstractConfigCell showTimeHintRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getShowTimeHint()));
     private final AbstractConfigCell disableBotOpenButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableBotOpenButton()));
+    private final AbstractConfigCell disableChatListSwipeGestureRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDisableChatListSwipeGesture()));
+    private final AbstractConfigCell adminActionsOnAvatarLongPressRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAdminActionsOnAvatarLongPress()));
+    private final AbstractConfigCell adminActionsOnMentionLongPressRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAdminActionsOnMentionLongPress()));
+    private final AbstractConfigCell deleteMessagesWhenRemovingMembersRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getDeleteMessagesWhenRemovingMembers()));
     private final AbstractConfigCell dividerInteractions = cellGroup.appendCell(new ConfigCellDivider());
 
     // Sticker
     private final AbstractConfigCell headerSticker = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("StickerSettings", R.string.StickerSettings)));
-    private final AbstractConfigCell dontSendGreetingStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.dontSendGreetingSticker));
-    private final AbstractConfigCell hideTimeForStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideTimeForSticker));
-    private final AbstractConfigCell stickersOnlyShowReadRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRealHideTimeForSticker()));
-    private final AbstractConfigCell hideGroupStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideGroupSticker));
     private final AbstractConfigCell disablePremiumStickerAnimationRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disablePremiumStickerAnimation));
+    private final AbstractConfigCell maxRecentStickerCountRow = cellGroup.appendCell(new ConfigCellCustom("maxRecentStickerCount", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell hideGroupStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideGroupSticker));
+    private final AbstractConfigCell dontSendGreetingStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.dontSendGreetingSticker));
     private final AbstractConfigCell removeFavouriteStickersInRecentStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getRemoveFavouriteStickersInRecentStickers()));
-    private final AbstractConfigCell maxRecentStickerCountRow = cellGroup.appendCell(new ConfigCellCustom("MaxRecentStickerCount", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell dividerSticker = cellGroup.appendCell(new ConfigCellDivider());
 
     // Reaction
     private final AbstractConfigCell headerReaction = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("ReactionSettings", R.string.ReactionSettings)));
-//    private final AbstractConfigCell reactionsRow = cellGroup.appendCell(new ConfigCellSelectBox(LocaleController.getString("DoubleTapAndReactions", R.string.doubleTapAndReactions),
-//            AxCoreConfig.reactions,
-//            new String[]{
-//                    LocaleController.getString("doubleTapSendReaction", R.string.doubleTapSendReaction),
-//                    LocaleController.getString("doubleTapShowReactionsMenu", R.string.doubleTapShowReactionsMenu),
-//                    LocaleController.getString("doubleTapDisable", R.string.doubleTapDisable),
-//            }, null));
     private final AbstractConfigCell disableReactionsWhenSelectingRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.disableReactionsWhenSelecting));
     private final AbstractConfigCell dividerReaction = cellGroup.appendCell(new ConfigCellDivider());
 
     // Operation Confirmatation
     private final AbstractConfigCell headerConfirms = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("ConfirmSettings")));
     private final AbstractConfigCell askBeforeCallRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.askBeforeCall));
+    private final AbstractConfigCell askBeforeSendingStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAskBeforeSendingSticker()));
+    private final AbstractConfigCell askBeforeSendingGIFRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getAskBeforeSendingGIF()));
     private final AbstractConfigCell skipOpenLinkConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.skipOpenLinkConfirm));
     private final AbstractConfigCell confirmAVRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.confirmAVMessage));
     private final AbstractConfigCell repeatConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.repeatConfirm));
@@ -271,11 +302,18 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     // Bottom Style
     private final AbstractConfigCell headerBottomStyleTag = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ChatActivityBottomStyle)));
     private final AbstractConfigCell chatActivityNavbarTransparentRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getChatActivityNavbarTransparent()));
+    private final AbstractConfigCell inputTextAnimationsRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getInputTextAnimations()));
+    private final AbstractConfigCell inputAnimationStrengthRow = cellGroup.appendCell(new ConfigCellCustom("InputAnimationStrength", ConfigCellCustom.CUSTOM_ITEM_InputAnimationStrength, true));
+    private final AbstractConfigCell useChatAttachMediaMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.useChatAttachMediaMenu, LocaleController.getString(R.string.UseChatAttachEnterMenuNotice)));
+    private final AbstractConfigCell hideSendAsChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(AxCoreConfig.hideSendAsChannel));
+    private final AbstractConfigCell quickToggleAnonymousRow = cellGroup.appendCell(new ConfigCellTextCheck(AxConfig.INSTANCE.getQuickToggleAnonymous(), LocaleController.getString(R.string.QuickToggleAnonymousNotice)));
     private final AbstractConfigCell dividerBottomStyleTag  = cellGroup.appendCell(new ConfigCellDivider());
 
-    private ActionBarMenuItem menuItem;
+    private SimpleActionBarMenuItem menuItem;
     private StickerSizeCell stickerSizeCell;
+    private StickerShapeCell stickerShapeCell;
     private EmojiSetCell emojiSetCell;
+    private DoubleTapCell doubleTapCell;
 
     public AxChatSettingsActivity() {
         updateRows();
@@ -299,13 +337,15 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     public View createView(Context context) {
         var superView = super.createView(context);
 
-        ActionBarMenu menu = actionBar.createMenu();
+        SimpleActionBarMenu menu = simpleActionBar.createMenu();
+        menu.clearItems();
+
         menuItem = menu.addItem(0, R.drawable.ic_ab_other);
-        menuItem.setContentDescription(LocaleController.getString("AccDescrMoreOptions", R.string.AccDescrMoreOptions));
-        menuItem.addSubItem(1, R.drawable.msg_reset, LocaleController.getString("ResetStickerSize", R.string.ResetStickerSize));
+        menuItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
+        menuItem.addSubItem(1, R.drawable.msg_reset, LocaleController.getString(R.string.ResetStickerSize));
         menuItem.setVisibility(AxCoreConfig.stickerSize.Float() != 14.0f ? View.VISIBLE : View.GONE);
 
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -321,6 +361,8 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
         listAdapter = new ListAdapter(context);
 
         listView.setAdapter(listAdapter);
+        listView.setItemSelectorColorProvider(position ->
+                position == cellGroup.rows.indexOf(stickerSizeRow) || position == cellGroup.rows.indexOf(messagesPreviewRow) || position == cellGroup.rows.indexOf(stickerShapeRow) ? Color.TRANSPARENT : null);
         // Fragment: Set OnClick Callbacks
         listView.setOnItemClickListener((view, position, x, y) -> {
             AbstractConfigCell a = cellGroup.rows.get(position);
@@ -342,6 +384,9 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
                     }
                 }
             } else if (a instanceof ConfigCellCustom) { // Custom onclick
+                if (position == cellGroup.rows.indexOf(stickerShapeRow)) {
+                    return;
+                }
                 if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
                     final int[] counts = {20, 30, 40, 50, 80, 100, 120, 150, 180, 200};
                     List<String> types = Arrays.stream(counts)
@@ -349,13 +394,20 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
                             .mapToObj(String::valueOf)
                             .collect(Collectors.toList());
                     PopupBuilder builder = new PopupBuilder(view);
+                    builder.setTitle(LocaleController.getString("maxRecentStickerCount", R.string.maxRecentStickerCount));
+                    int currentCount = AxCoreConfig.maxRecentStickerCount.Int();
+                    int selected = types.indexOf(String.valueOf(currentCount));
+                    if (selected >= 0) {
+                        builder.setSelectedItem(selected);
+                    }
                     builder.setItems(types, (i, str) -> {
                         AxCoreConfig.maxRecentStickerCount.setConfigInt(Integer.parseInt(str.toString()));
                         listAdapter.notifyItemChanged(position);
                         return Unit.INSTANCE;
                     });
                     builder.show();
-                } else if (position == cellGroup.rows.indexOf(doubleTapActionRow)) {
+                } else if (position == cellGroup.rows.indexOf(doubleTapActionIncomingRow) || position == cellGroup.rows.indexOf(doubleTapActionOutgoingRow)) {
+                    boolean outgoing = position == cellGroup.rows.indexOf(doubleTapActionOutgoingRow);
                     ArrayList<String> arrayList = new ArrayList<>();
                     ArrayList<Integer> types = new ArrayList<>();
                     arrayList.add(LocaleController.getString("Disable", R.string.Disable));
@@ -374,11 +426,21 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
                     types.add(DoubleTap.DOUBLE_TAP_ACTION_REPEAT);
                     arrayList.add(LocaleController.getString("RepeatAsCopy", R.string.RepeatAsCopy));
                     types.add(DoubleTap.DOUBLE_TAP_ACTION_REPEAT_AS_COPY);
-                    arrayList.add(LocaleController.getString("Edit", R.string.Edit));
-                    types.add(DoubleTap.DOUBLE_TAP_ACTION_EDIT);
+                    if (outgoing) {
+                        arrayList.add(LocaleController.getString("Edit", R.string.Edit));
+                        types.add(DoubleTap.DOUBLE_TAP_ACTION_EDIT);
+                    }
                     PopupBuilder builder = new PopupBuilder(view);
+                    builder.setTitle(outgoing ? LocaleController.getString("DoubleTapActionOutgoing", R.string.DoubleTapActionOutgoing) : LocaleController.getString("DoubleTapActionIncoming", R.string.DoubleTapActionIncoming));
+                    int currentValue = ((ConfigCellCustom) a).getBindConfig().Int();
+                    int selected = types.indexOf(currentValue);
+                    if (selected >= 0) {
+                        builder.setSelectedItem(selected);
+                    }
                     builder.setItems(arrayList, (i, str) -> {
-                        AxConfig.INSTANCE.getDoubleTapAction().setConfigInt(types.get(i));
+                        int newValue = types.get(i);
+                        ((ConfigCellCustom) a).getBindConfig().setConfigInt(newValue);
+                        ((ConfigCellCustom) a).runCallback(newValue);
                         listAdapter.notifyItemChanged(position);
                         return Unit.INSTANCE;
                     });
@@ -391,7 +453,7 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
         listView.setOnItemLongClickListener((view, position, x, y) -> {
             var holder = listView.findViewHolderForAdapterPosition(position);
             if (holder != null && listAdapter.isEnabled(holder)) {
-                createLongClickDialog(context, AxChatSettingsActivity.this, "chat", position);
+                createLongClickDialog(view, AxChatSettingsActivity.this, "chat", position);
                 return true;
             }
             return false;
@@ -406,9 +468,22 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
             } else if (key.equals(AxCoreConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(AxCoreConfig.showSeconds.getKey())) {
-                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
+                LocaleController.getInstance().recreateFormatters();
+            } else if (key.equals(AxConfig.INSTANCE.getShowEditedIcon().getKey())) {
+                updateRows();
             } else if (key.equals(AxConfig.INSTANCE.getDisableBotOpenButton().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
+            } else if (key.equals(AxCoreConfig.hideTimeForSticker.getKey()) || key.equals(AxConfig.INSTANCE.getRealHideTimeForSticker().getKey())) {
+                if (stickerSizeCell != null) stickerSizeCell.invalidate();
+            } else if (key.equals(AxConfig.INSTANCE.getStickerShape().getKey())) {
+                if (stickerSizeCell != null) stickerSizeCell.invalidate();
+                if (stickerShapeCell != null) stickerShapeCell.updateSelection();
+            } else if (key.equals(AxConfig.INSTANCE.getDoubleTapActionIncoming().getKey())) {
+                if (doubleTapCell != null) doubleTapCell.updateIcons(1, true);
+            } else if (key.equals(AxConfig.INSTANCE.getDoubleTapActionOutgoing().getKey())) {
+                if (doubleTapCell != null) doubleTapCell.updateIcons(2, true);
+            } else if (key.equals(AxConfig.INSTANCE.getRemoveMessageTail().getKey())) {
+                Theme.reloadAllResources(getParentActivity());
             }
         };
 
@@ -439,16 +514,8 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{EmptyCell.class, TextSettingsCell.class, TextCheckCell.class, HeaderCell.class, TextDetailSettingsCell.class, NotificationsCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{EmptyCell.class, TextSettingsCell.class, TextCheckCell.class, HeaderCell.class, TextDetailSettingsCell.class, NotificationsCheckCell.class, StickerShapeCell.class, DoubleTapCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
-
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_avatar_actionBarIconBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_avatar_actionBarSelectorBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
@@ -621,12 +688,18 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
                         TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                         if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.maxRecentStickerCount), String.valueOf(AxCoreConfig.maxRecentStickerCount.Int()), divider);
-                        } else if (position == cellGroup.rows.indexOf(doubleTapActionRow)) {
-                            textCell.setTextAndValue(LocaleController.getString(R.string.DoubleTapAction), DoubleTap.doubleTapActionMap.get(AxConfig.INSTANCE.getDoubleTapAction().Int()), divider);
+                        } else if (position == cellGroup.rows.indexOf(doubleTapActionIncomingRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.DoubleTapActionIncoming), DoubleTap.doubleTapActionMap.get(AxConfig.INSTANCE.getDoubleTapActionIncoming().Int()), divider);
+                        } else if (position == cellGroup.rows.indexOf(doubleTapActionOutgoingRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.DoubleTapActionOutgoing), DoubleTap.doubleTapActionMap.get(AxConfig.INSTANCE.getDoubleTapActionOutgoing().Int()), divider);
                         }
+                    } else if (view instanceof StickerShapeCell) {
+                        ((StickerShapeCell) view).updateSelection();
                     } else if (view instanceof EmojiSetCell) {
                         EmojiSetCell v1 =  (EmojiSetCell) view;
                         v1.setData(EmojiHelper.getInstance().getCurrentEmojiPackInfo(), false, divider);
+                    } else if (view instanceof MessagesPreviewCell) {
+                        ((MessagesPreviewCell) view).refreshMessages();
                     }
                 } else {
                     // Default binds
@@ -642,8 +715,28 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
                 case ConfigCellCustom.CUSTOM_ITEM_StickerSize:
                     view = stickerSizeCell = new StickerSizeCell(mContext);
                     break;
+                case ConfigCellCustom.CUSTOM_ITEM_StickerShape:
+                    view = stickerShapeCell = new StickerShapeCell(mContext, () -> {
+                        if (stickerSizeCell != null) {
+                            stickerSizeCell.invalidate();
+                        }
+                    }, () -> {
+                        if (stickerShapeCell != null) {
+                            createLongClickDialog(stickerShapeCell, AxChatSettingsActivity.this, "chat", cellGroup.rows.indexOf(stickerShapeRow));
+                        }
+                    });
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_DoubleTap:
+                    view = doubleTapCell = new DoubleTapCell(mContext);
+                    break;
                 case ConfigCellCustom.CUSTOM_ITEM_EmojiSet:
                     view = emojiSetCell = new EmojiSetCell(mContext, false);
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_MessagesPreview:
+                    view = new MessagesPreviewCell(mContext, parentLayout, currentAccount);
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_InputAnimationStrength:
+                    view = new InputAnimationStrengthSeekBar(mContext);
                     break;
             }
             if (view != null) {
@@ -656,6 +749,11 @@ public class AxChatSettingsActivity extends BaseAxLegacySettingsActivity impleme
     @Override
     protected void setCanNotChange() {
         super.setCanNotChange();
+
+        cellGroup.rows.remove(customEditedMessageRow);
+        if (!AxConfig.INSTANCE.getShowEditedIcon().Bool()) {
+            cellGroup.rows.add(cellGroup.rows.indexOf(showEditedIconRow) + 1, customEditedMessageRow);
+        }
 
         if (!AxCoreConfig.showRepeat.Bool() || AxConfig.INSTANCE.getShowRepeatAsCopy().Bool()){
             cellGroup.rows.remove(autoReplaceRepeatRow);

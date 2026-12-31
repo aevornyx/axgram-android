@@ -83,6 +83,7 @@ public final class AxAppearanceColors {
             colors.put(Theme.key_chats_actionIcon, contrastingText(accent));
             colors.put(Theme.key_featuredStickers_buttonText, contrastingText(accent));
         }
+        applyChatSelection(colors, dark, accent, listBackground);
         // Loader and glyph form one control: never keep a white glyph on a white loader.
         int glyph = contrastingText(accent);
         for (int key : new int[]{Theme.key_chat_inLoader, Theme.key_chat_inLoaderSelected,
@@ -91,6 +92,35 @@ public final class AxAppearanceColors {
                 Theme.key_chat_outMediaIcon, Theme.key_chat_outMediaIconSelected,
                 Theme.key_chat_inFileProgress, Theme.key_chat_inFileProgressSelected,
                 Theme.key_chat_outFileProgress, Theme.key_chat_outFileProgressSelected}) colors.put(key, glyph);
+    }
+
+    private static void applyChatSelection(SparseIntArray colors, boolean dark, int accent, int surface) {
+        int incoming = dark ? selectionFill(accent, value(colors, Theme.key_chat_inBubble), surface,
+                value(colors, Theme.key_chat_messageTextIn)) : 0xff8aaed3;
+        int outgoing = dark ? selectionFill(accent, value(colors, Theme.key_chat_outBubble), surface,
+                value(colors, Theme.key_chat_messageTextOut)) : incoming;
+        colors.put(Theme.key_chat_inTextSelectionHighlight, incoming);
+        colors.put(Theme.key_chat_outTextSelectionHighlight, outgoing);
+        colors.put(Theme.key_chat_textSelectBackground, incoming);
+        colors.put(Theme.key_chat_selectedBackground, dark
+                ? ColorUtils.setAlphaComponent(accent, 112) : 0x8037689b);
+        if (!dark) {
+            colors.put(Theme.key_chat_TextSelectionCursor, 0xff245785);
+            colors.put(Theme.key_chat_outTextSelectionCursor, 0xff245785);
+        }
+    }
+
+    static int selectionFill(int accent, int bubble, int surface, int text) {
+        int background = ColorUtils.compositeColors(bubble, surface | 0xff000000);
+        int foreground = ColorUtils.compositeColors(text, background);
+        // Pick the strongest tint that still leaves the highlighted text readable.
+        for (int amount = 60; amount >= 20; amount -= 5) {
+            int fill = ColorUtils.blendARGB(background, accent, amount / 100f);
+            if (ColorUtils.calculateContrast(foreground, fill) >= 4.5) {
+                return fill;
+            }
+        }
+        return ColorUtils.blendARGB(background, accent, .15f);
     }
 
     private static void applyCommonComponents(SparseIntArray colors, boolean dark, int accent, int card) {

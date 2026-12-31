@@ -29,6 +29,7 @@ import android.widget.TextView;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RecyclerListView;
@@ -39,7 +40,7 @@ import org.telegram.ui.Components.spoilers.SpoilersTextView;
 
 import one.axgram.core.AxCoreConfig;
 
-public class TextDetailCell extends FrameLayout {
+public class TextDetailCell extends FrameLayout implements Theme.Colorable {
 
     public final SpoilersTextView textView;
     public final LinkSpanDrawable.LinksTextView valueTextView;
@@ -190,6 +191,16 @@ public class TextDetailCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("detailMeasure")) {
+            axOriginalOnMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
+        one.axgram.core.settings.AxPluginHooks.runMethodHook("detailMeasure", this, Void.class,
+                new Class<?>[]{int.class, int.class}, new Object[]{widthMeasureSpec, heightMeasureSpec},
+                axValues -> { axOriginalOnMeasure((int) axValues[0], (int) axValues[1]); return null; });
+    }
+
+    private void axOriginalOnMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
             multiline ? heightMeasureSpec : MeasureSpec.makeMeasureSpec(dp(60) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
@@ -226,7 +237,7 @@ public class TextDetailCell extends FrameLayout {
             imageView.setBackground(null);
             imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         } else {
-            imageView.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(48), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+            ThemeBind.selectorBackground(imageView, Theme.createSimpleSelectorCircleDrawable(dp(48), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector, resourcesProvider)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
         int margin = dp(23) + (drawable == null ? 0 : dp(48));
@@ -295,6 +306,7 @@ public class TextDetailCell extends FrameLayout {
         }
     }
 
+    @Override
     public void updateColors() {
         textView.setLinkTextColor(processColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider)));
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));

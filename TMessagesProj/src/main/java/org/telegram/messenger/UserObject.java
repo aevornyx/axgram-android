@@ -16,6 +16,8 @@ import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 
+import java.util.Locale;
+
 import one.axgram.core.helpers.remote.PeerColorHelper;
 import one.axgram.extra.helper.MessageHelper;
 import one.axgram.extra.helper.LocalPeerColorHelper;
@@ -52,12 +54,41 @@ public class UserObject {
         return user != null && user.bot;
     }
 
+    @NonNull
+    public static String getBotStatus(TLRPC.User user) {
+        final String username = getPublicUsername(user);
+        if (username != null) {
+            final String lower = username.toLowerCase(Locale.ROOT);
+            if (lower.endsWith("agent")) {
+                return LocaleController.getString(R.string.BotTypeAgent);
+            } else if (lower.endsWith("game")) {
+                return LocaleController.getString(R.string.BotTypeGame);
+            } else if (lower.endsWith("app")) {
+                return LocaleController.getString(R.string.BotTypeApp);
+            } else if (lower.endsWith("ai")) {
+                return LocaleController.getString(R.string.BotTypeAI);
+            } else if (lower.endsWith("gay")) {
+                return LocaleController.getString(R.string.BotTypeNonBinary);
+            }
+        }
+        return LocaleController.getString(R.string.Bot);
+    }
+
     public static boolean isReplyUser(long did) {
         return did == 708513 || did == REPLY_BOT;
     }
 
     @NonNull
     public static String getUserName(TLRPC.User user) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("userDisplayName")) {
+            return axOriginalGetUserName(user);
+        }
+        return one.axgram.core.settings.AxPluginHooks.runMethodHook("userDisplayName", null, String.class,
+                new Class<?>[]{TLRPC.User.class}, new Object[]{user},
+                axValues -> axOriginalGetUserName((TLRPC.User) axValues[0]));
+    }
+
+    private static String axOriginalGetUserName(TLRPC.User user) {
         if (user == null || isDeleted(user)) {
             return LocaleController.getString(R.string.HiddenName);
         }
@@ -375,6 +406,11 @@ public class UserObject {
 
     public static boolean isBotForum(TLRPC.User user) {
         return user != null && user.bot_forum_view;
+    }
+
+    /** A bot forum's topics are in the sidebar instead of the tabs. */
+    public static boolean isBotForumSidebar(TLRPC.User user) {
+        return isBotForum(user) && user.bot_forum_sidebar;
     }
 
     public static boolean isBotForumWithEditableTopics(int currentAccount, long userId) {

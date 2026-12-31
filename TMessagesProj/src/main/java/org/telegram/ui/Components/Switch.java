@@ -36,10 +36,30 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.BaseCell;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 import me.vkryl.android.animator.BoolAnimator;
 
-public class Switch extends View {
+import one.axgram.extra.AxConfig;
+import one.axgram.extra.SwitchStyle;
+
+public class Switch extends View implements Theme.Colorable {
+
+    @Override
+    public void updateColors() {
+        colorSet = 0; // the ripple color is re-read from the theme on the next press
+    }
     private final BoolAnimator animatorIconVisibility = new BoolAnimator(this, CubicBezierInterpolator.EASE_OUT_QUINT, 380L, true);
+
+    private static final Set<Switch> attachedSwitches = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public static void invalidateAll() {
+        for (Switch switchView : attachedSwitches) {
+            if (switchView != null) switchView.invalidate();
+        }
+    }
 
     private RectF rectF;
 
@@ -261,12 +281,15 @@ public class Switch extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         attachedToWindow = true;
+        attachedSwitches.add(this);
+        invalidate();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attachedToWindow = false;
+        attachedSwitches.remove(this);
     }
 
     public void setOnCheckedChangeListener(OnCheckedChangeListener listener) {
@@ -377,13 +400,32 @@ public class Switch extends View {
             return;
         }
 
+        boolean modernStyle = AxConfig.INSTANCE.getSwitchStyle().Int() == SwitchStyle.MODERN.getValue();
         int width = AndroidUtilities.dp(31);
         int thumb = AndroidUtilities.dp(20);
         int x = (getMeasuredWidth() - width) / 2;
         float y = (getMeasuredHeight() - AndroidUtilities.dpf2(14)) / 2;
         int tx = x + AndroidUtilities.dp(7) + (int) (AndroidUtilities.dp(17) * progress);
         int ty = getMeasuredHeight() / 2;
-
+        float thumbX = tx;
+        float thumbY = ty;
+        float thumbRadius = AndroidUtilities.dp(8);
+        float trackRadius = AndroidUtilities.dpf2(7);
+        rectF.set(x, y, x + width, y + AndroidUtilities.dpf2(14));
+        if (modernStyle) {
+            float scale = Math.min(AndroidUtilities.dpf2(20), Math.min(getMeasuredHeight(), getMeasuredWidth() * 32f / 56f)) / 32f;
+            float trackWidth = 56 * scale;
+            float trackHeight = 32 * scale;
+            float left = (getMeasuredWidth() - trackWidth) / 2f;
+            float top = (getMeasuredHeight() - trackHeight) / 2f;
+            rectF.set(left, top, left + trackWidth, top + trackHeight);
+            trackRadius = trackHeight / 2f;
+            thumbRadius = 13 * scale;
+            thumbX = left + (16 + 24 * progress) * scale;
+            thumbY = getMeasuredHeight() / 2f;
+            tx = Math.round(thumbX);
+            ty = Math.round(thumbY);
+        }
 
         int color1;
         int color2;
@@ -445,9 +487,10 @@ public class Switch extends View {
             paint.setColor(color);
             paint2.setColor(color);
 
-            rectF.set(x, y, x + width, y + AndroidUtilities.dpf2(14));
-            canvasToDraw.drawRoundRect(rectF, AndroidUtilities.dpf2(7), AndroidUtilities.dpf2(7), paint);
-            canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dpf2(10), paint);
+            canvasToDraw.drawRoundRect(rectF, trackRadius, trackRadius, paint);
+            if (!modernStyle) {
+                canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dpf2(10), paint);
+            }
 
             if (a == 0 && rippleDrawable != null) {
                 rippleDrawable.setBounds(tx - AndroidUtilities.dp(18), ty - AndroidUtilities.dp(18), tx + AndroidUtilities.dp(18), ty + AndroidUtilities.dp(18));
@@ -494,7 +537,7 @@ public class Switch extends View {
             alpha = (int) (a1 + (a2 - a1) * colorProgress);
             paint.setColor(((alpha & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff));
 
-            canvasToDraw.drawCircle(tx, ty, AndroidUtilities.dp(8), paint);
+            canvasToDraw.drawCircle(modernStyle ? thumbX : tx, modernStyle ? thumbY : ty, thumbRadius, paint);
 
             if (a == 0) {
                 if (iconDrawable != null) {

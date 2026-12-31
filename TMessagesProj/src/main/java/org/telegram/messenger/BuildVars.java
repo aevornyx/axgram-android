@@ -8,6 +8,9 @@
 
 package org.telegram.messenger;
 
+import com.android.billingclient.api.ProductDetails;
+import java.util.Objects;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -18,8 +21,10 @@ import android.os.Build;
 public class BuildVars {
 
     public static final boolean IS_BILLING_UNAVAILABLE = false;
-    public static boolean DEBUG_VERSION = BuildConfig.BUILD_TYPE.equals("debug");
+    public static boolean DEBUG_VERSION = !BuildConfig.AX_DISTRIBUTION_BETA && BuildConfig.BUILD_TYPE.equals("debug");
     public static boolean DEBUG_PRIVATE_VERSION = DEBUG_VERSION;
+    public static String GOOGLE_AUTH_CLIENT_ID = "";
+    public static boolean SUPPORTS_FPNV = true;
     public static boolean LOGS_ENABLED = DEBUG_PRIVATE_VERSION;
     public static boolean USE_CLOUD_STRINGS = true;
     public static boolean NO_SCOPED_STORAGE = Build.VERSION.SDK_INT <= 29;
@@ -77,6 +82,23 @@ public class BuildVars {
                 });
             }
         }
+    }
+
+
+    private static boolean hasDirectCurrency() {
+        if (!BillingController.getInstance().isReady() || BillingController.PREMIUM_PRODUCT_DETAILS == null) {
+            return false;
+        }
+        for (ProductDetails.SubscriptionOfferDetails offerDetails : BillingController.PREMIUM_PRODUCT_DETAILS.getSubscriptionOfferDetails()) {
+            for (ProductDetails.PricingPhase phase : offerDetails.getPricingPhases().getPricingPhaseList()) {
+                for (String cur : MessagesController.getInstance(UserConfig.selectedAccount).config.directPaymentsCurrency.get()) {
+                    if (Objects.equals(phase.getPriceCurrencyCode(), cur)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static Boolean betaApp;

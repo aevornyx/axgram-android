@@ -20,7 +20,10 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import one.axgram.core.AxCoreConfig;
 import one.axgram.core.AxAccountSlots;
@@ -67,6 +70,7 @@ public class UserConfig extends BaseController {
     public boolean syncContacts = true;
     public boolean suggestContacts = true;
     public boolean showCallsTab;
+    public boolean axShowNewsTab;
     public boolean hasSecureData;
     public int loginTime;
     public TLRPC.TL_help_termsOfService unacceptedTermsOfService;
@@ -112,6 +116,33 @@ public class UserConfig extends BaseController {
             }
         }
         return count;
+    }
+
+    // loginTime doubles as the account display order.
+    public static void sortAccounts(List<Integer> accounts) {
+        Collections.sort(accounts, (o1, o2) -> Integer.compare(getInstance(o1).loginTime, getInstance(o2).loginTime));
+    }
+
+    // Reassigns the loginTime values already held by these accounts to match the new order,
+    // so accounts outside the list keep their relative positions.
+    public static void applyAccountsOrder(List<Integer> accounts) {
+        final int[] times = new int[accounts.size()];
+        for (int i = 0; i < times.length; ++i) {
+            times[i] = getInstance(accounts.get(i)).loginTime;
+        }
+        Arrays.sort(times);
+        for (int i = 1; i < times.length; ++i) {
+            if (times[i] <= times[i - 1]) {
+                times[i] = times[i - 1] + 1;
+            }
+        }
+        for (int i = 0; i < times.length; ++i) {
+            final UserConfig config = getInstance(accounts.get(i));
+            if (config.loginTime != times[i]) {
+                config.loginTime = times[i];
+                config.saveConfig(false);
+            }
+        }
     }
 
     public UserConfig(int instance) {
@@ -171,6 +202,7 @@ public class UserConfig extends BaseController {
                     editor.putInt("loginTime", loginTime);
                     editor.putBoolean("syncContacts", syncContacts);
                     editor.putBoolean("showCallsTab", showCallsTab);
+                    editor.putBoolean("axShowNewsTab", axShowNewsTab);
                     editor.putBoolean("suggestContacts", suggestContacts);
                     editor.putBoolean("hasSecureData", hasSecureData);
                     editor.putBoolean("notificationsSettingsLoaded4", notificationsSettingsLoaded);
@@ -324,6 +356,7 @@ public class UserConfig extends BaseController {
             loginTime = preferences.getInt("loginTime", currentAccount);
             syncContacts = preferences.getBoolean("syncContacts", true);
             showCallsTab = preferences.getBoolean("showCallsTab", false);
+            axShowNewsTab = preferences.getBoolean("axShowNewsTab", false);
             suggestContacts = preferences.getBoolean("suggestContacts", true);
             hasSecureData = preferences.getBoolean("hasSecureData", false);
             notificationsSettingsLoaded = preferences.getBoolean("notificationsSettingsLoaded4", false);
@@ -497,6 +530,7 @@ public class UserConfig extends BaseController {
         contactsReimported = true;
         syncContacts = true;
         showCallsTab = false;
+        axShowNewsTab = false;
         suggestContacts = true;
         unreadDialogsLoaded = true;
         hasValidDialogLoadIds = true;
@@ -593,6 +627,17 @@ public class UserConfig extends BaseController {
 
     public Long getEmojiStatus() {
         return UserObject.getEmojiStatusDocumentId(currentUser);
+    }
+
+    public static ArrayList<Long> getLoggedInAccountIds() {
+        ArrayList<Long> ids = new ArrayList<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (config.isClientActivated()) {
+                ids.add(config.getClientUserId());
+            }
+        }
+        return ids;
     }
 
 

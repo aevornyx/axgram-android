@@ -1,0 +1,16 @@
+from base_plugin import BasePlugin
+
+__id__ = "axgram_hello"
+__name__ = "AxGram Hello"
+__version__ = "1.0.0"
+
+
+class HelloPlugin(BasePlugin):
+    def __init__(self):
+        self.events = []
+
+    def on_plugin_load(self):
+        self.events.append("loaded")
+
+    def on_plugin_unload(self):
+        self.events.append("unloaded")

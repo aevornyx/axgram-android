@@ -1,5 +1,6 @@
 package one.axgram.core.transtale
 
+import android.content.Context
 import android.view.View
 import cn.hutool.core.util.ArrayUtil
 import cn.hutool.core.util.StrUtil
@@ -7,14 +8,20 @@ import cn.hutool.http.HttpRequest
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import one.axgram.core.AxCoreConfig
-import one.axgram.core.ui.PopupBuilder
 import one.axgram.core.cc.CCConverter
 import one.axgram.core.cc.CCTarget
+import one.axgram.core.transtale.TranslateDb.Companion.currentTarget
+import one.axgram.core.transtale.html.TranslationEntities
 import one.axgram.core.transtale.source.*
+import one.axgram.core.ui.PopupBuilder
+import one.axgram.core.utils.AlertUtil.showCopyAlert
+import one.axgram.core.utils.AlertUtil.showProgress
+import one.axgram.core.utils.AlertUtil.showTransFailedDialog
 import one.axgram.core.utils.UIUtil
 import one.axgram.core.utils.receive
 import one.axgram.core.utils.receiveLazy
-import java.util.*
+import java.util.Arrays
+import java.util.Locale
 
 fun <T : HttpRequest> T.applyProxy(): T {
 //    SharedConfig.getActiveSocks5Proxy()?.let { setProxy(it) }
@@ -63,6 +70,16 @@ val String.transDbByCode by receive<String, TranslateDb> { code2Locale.transDb }
 
 interface Translator {
 
+    /**
+     * Rich text format used to encode a message before it is sent to the provider.
+     *
+     * A provider that drops HTML attributes cannot keep the `id` markers of
+     * [TranslationEntities.Format.ID] and should override this with
+     * [TranslationEntities.Format.BARE]. The default keeps the historical behaviour.
+     */
+    val format: TranslationEntities.Format
+        get() = TranslationEntities.Format.ID
+
     suspend fun doTranslate(from: String, to: String, query: String): String
 
     suspend fun doTranslate(from: String, to: String, query: String, context: List<String>): String {
@@ -88,6 +105,41 @@ interface Translator {
         const val providerLLM = 10
         const val providerDeepLOfficial = 11
         const val providerDeepLFree = 12
+        const val providerYandex = 13
+
+        @JvmStatic
+        val providers = intArrayOf(
+            providerGoogle,
+            providerGoogleCN,
+            providerGoogle2,
+            providerYandex,
+            providerLingo,
+            providerMicrosoft,
+            providerVolcengine,
+            providerDeepL,
+            providerTelegram,
+            providerTranSmart,
+            providerLLM,
+            providerDeepLOfficial,
+            providerDeepLFree
+        )
+
+        /** The translator selected by the current [AxCoreConfig.translationProvider] setting. */
+        fun currentTranslator(): Translator = when (AxCoreConfig.translationProvider.Int()) {
+            providerGoogle, providerGoogleCN -> GoogleAppTranslator
+            providerGoogle2 -> GoogleCloud2Translator
+            providerYandex -> YandexTranslator
+            providerLingo -> LingoTranslator
+            providerMicrosoft -> MicrosoftTranslator
+            providerVolcengine -> VolcengineTranslator
+            providerDeepL -> DeepLXTranslator
+            providerDeepLOfficial -> DeepLTranslator
+            providerDeepLFree -> DeepLFreeTranslator
+            providerTelegram -> TelegramAPITranslator
+            providerTranSmart -> TranSmartTranslator
+            providerLLM -> LLMTranslator
+            else -> throw IllegalArgumentException()
+        }
 
         @Throws(Exception::class)
         suspend fun translate(to: Locale, query: String): String = translate(to, query, emptyList())
@@ -121,20 +173,7 @@ interface Translator {
                 providerTelegram -> language = TelegramAPITranslator.convertLanguageCode(language, country)
 
             }
-            val translator = when (provider) {
-                providerGoogle, providerGoogleCN -> GoogleAppTranslator
-                providerGoogle2 -> GoogleCloud2Translator
-                providerLingo -> LingoTranslator
-                providerMicrosoft -> MicrosoftTranslator
-                providerVolcengine -> VolcengineTranslator
-                providerDeepL -> DeepLXTranslator
-                providerDeepLOfficial -> DeepLTranslator
-                providerDeepLFree -> DeepLFreeTranslator
-                providerTelegram -> TelegramAPITranslator
-                providerTranSmart -> TranSmartTranslator
-                providerLLM -> LLMTranslator
-                else -> throw IllegalArgumentException()
-            }
+            val translator = currentTranslator()
 
             // FileLog.d("[Trans] use provider ${translator.javaClass.simpleName}, toLang: $toLang, query: $query")
 
@@ -164,8 +203,19 @@ interface Translator {
         @JvmStatic
         @JvmOverloads
         fun showTargetLangSelect(anchor: View, input: Boolean = false, full: Boolean = false, callback: (Locale) -> Unit) {
+            showTargetLangSelect(anchor, input, full, null, callback)
+        }
 
+        @JvmStatic
+        fun showTargetLangSelect(
+            anchor: View,
+            input: Boolean,
+            full: Boolean,
+            targetLocale: Locale?,
+            callback: (Locale) -> Unit
+        ) {
             val builder = PopupBuilder(anchor)
+            builder.setTitle(LocaleController.getString(if (input) R.string.TransInputToLang else R.string.TransToLang))
 
             var locales = (if (full) availableLocaleList
                     .filter { it.variant.isBlank() } else LocaleController.getInstance()
@@ -177,60 +227,67 @@ interface Translator {
                     .toTypedArray()
 
             val currLocale = LocaleController.getInstance().currentLocale
+            val defLang = if (!input) currLocale else Locale.ENGLISH
 
             for (i in locales.indices) {
-
-                val defLang = if (!input) currLocale else Locale.ENGLISH
-
                 if (locales[i] == defLang) {
-
                     locales = ArrayUtil.remove(locales, i)
                     locales = ArrayUtil.insert(locales, 0, defLang)
-
                     break
-
                 }
-
             }
 
             val localeNames = arrayOfNulls<String>(if (full) locales.size else locales.size + 1)
 
             for (i in locales.indices) {
-
                 localeNames[i] = if (!full && i == 0) {
-
                     LocaleController.getString(R.string.Default) + " ( " + locales[i].getDisplayName(currLocale) + " )"
-
                 } else {
-
                     locales[i].getDisplayName(currLocale)
-
                 }
-
             }
 
             if (!full) {
-
                 localeNames[localeNames.size - 1] = LocaleController.getString(R.string.More)
-
             }
 
-            builder.setItems(localeNames.filterIsInstance<CharSequence>().toTypedArray()) { index: Int, _ ->
-
-                if (index == locales.size) {
-
-                    showTargetLangSelect(anchor, input, true, callback)
-
+            val selectedLocale: Locale? = targetLocale ?: run {
+                val code = if (input) {
+                    AxCoreConfig.translateInputLang.String()
                 } else {
-
-                    callback(locales[index])
-
+                    AxCoreConfig.translateToLang.String()
                 }
+                if (code.isNullOrBlank()) {
+                    defLang
+                } else {
+                    code.code2Locale
+                }
+            }
 
+            val selectedIndex = if (selectedLocale == null ||
+                (selectedLocale.language == defLang.language &&
+                (selectedLocale.country.isNullOrEmpty() || defLang.country.isNullOrEmpty() || selectedLocale.country == defLang.country))) {
+                0
+            } else {
+                val idx = locales.indexOfFirst {
+                    it.language == selectedLocale.language &&
+                    (it.country.isNullOrEmpty() || selectedLocale.country.isNullOrEmpty() || it.country == selectedLocale.country)
+                }
+                if (idx >= 0) idx else 0
+            }
+
+            builder.setSelectedItem(selectedIndex)
+
+            val effectiveTargetLocale = selectedLocale
+            builder.setItems(localeNames.filterIsInstance<CharSequence>().toTypedArray()) { index: Int, _ ->
+                if (index == locales.size) {
+                    showTargetLangSelect(anchor, input, true, effectiveTargetLocale, callback)
+                } else {
+                    callback(locales[index])
+                }
             }
 
             builder.show()
-
         }
 
         @JvmStatic
@@ -238,6 +295,7 @@ interface Translator {
         fun showCCTargetSelect(anchor: View, input: Boolean = true, callback: (String) -> Unit) {
 
             val builder = PopupBuilder(anchor)
+            builder.setTitle(LocaleController.getString(R.string.OpenCC))
 
             builder.setItems(arrayOf(
                     if (!input) LocaleController.getString(R.string.CCNo) else null,
@@ -289,6 +347,33 @@ interface Translator {
 
             }
 
+        }
+
+        @JvmStatic
+        @JvmOverloads
+        fun translateShowAlert(ctx: Context, query: String, to: Locale = AxCoreConfig.translateToLang.String()?.code2Locale
+            ?: LocaleController.getInstance().currentLocale) {
+            val db = currentTarget()
+            if (db.contains(query)) {
+                showCopyAlert(ctx, db.query(query)!!)
+            } else {
+                val pro = showProgress(ctx)
+                pro.show()
+                translate(to, query, object : TranslateCallBack {
+                    override fun onSuccess(translation: String) {
+                        pro.dismiss()
+                        showCopyAlert(ctx, translation)
+                    }
+
+                    override fun onFailed(unsupported: Boolean, message: String) {
+                        pro.dismiss()
+                        showTransFailedDialog(ctx, unsupported, message) {
+                            pro.show()
+                            translate(to, query, this)
+                        }
+                    }
+                })
+            }
         }
 
         interface TranslateCallBack {

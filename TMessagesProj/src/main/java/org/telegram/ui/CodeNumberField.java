@@ -29,6 +29,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.SimpleFloatPropertyCompat;
 
@@ -81,7 +82,7 @@ public class CodeNumberField extends EditTextBoldCursor {
     public CodeNumberField(Context context) {
         super(context);
         setBackground(null);
-        setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.textColor(this, Theme.key_windowBackgroundWhiteBlackText);
         setMovementMethod(null);
         addTextChangedListener(new TextWatcher() {
             @Override
@@ -169,6 +170,11 @@ public class CodeNumberField extends EditTextBoldCursor {
     }
 
     public void startExitAnimation() {
+        if (usesSharedInputAnimation()) {
+            if (exitAnimator != null) exitAnimator.cancel();
+            exitAnimation = 1f;
+            return;
+        }
         if (getMeasuredHeight() == 0 || getMeasuredWidth() == 0 || getLayout() == null) {
             return;
         }
@@ -202,6 +208,11 @@ public class CodeNumberField extends EditTextBoldCursor {
     }
 
     public void startEnterAnimation(boolean replace) {
+        if (usesSharedInputAnimation()) {
+            if (enterAnimator != null) enterAnimator.cancel();
+            enterAnimation = 1f;
+            return;
+        }
         replaceAnimation = replace;
         enterAnimation = 0f;
         enterAnimator = ValueAnimator.ofFloat(enterAnimation, 1f);
@@ -227,6 +238,18 @@ public class CodeNumberField extends EditTextBoldCursor {
         return super.requestFocus(direction, previouslyFocusedRect);
     }
 
+
+    public boolean usesSharedInputAnimation() {
+        return one.axgram.extra.AxConfig.INSTANCE.getInputTextAnimations().Bool()
+                && (getTransformationMethod() == null
+                || getTransformationMethod() instanceof android.text.method.SingleLineTransformationMethod);
+    }
+
+    @Override
+    public boolean animateInputWithoutFocus() {
+        // OTP entry advances focus and paste/autofill populates several cells at once.
+        return usesSharedInputAnimation();
+    }
 
     boolean pressed = false;
     float startX = 0;

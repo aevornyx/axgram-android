@@ -1,7 +1,9 @@
 package one.axgram.extra.helper
 
 import org.telegram.messenger.LocaleController
+import org.telegram.messenger.MessageObject
 import org.telegram.messenger.R
+import one.axgram.extra.AxConfig
 
 object DoubleTap {
     @JvmField
@@ -25,6 +27,18 @@ object DoubleTap {
         7
     const val DOUBLE_TAP_ACTION_EDIT =
         8
+
+    @JvmStatic
+    fun getAction(message: MessageObject?): Int {
+        if (message == null) return DOUBLE_TAP_ACTION_NONE
+        val outgoing = message.isOutOwner
+        val action = if (outgoing) {
+            AxConfig.doubleTapActionOutgoing.Int()
+        } else {
+            AxConfig.doubleTapActionIncoming.Int()
+        }
+        return if (!outgoing && action == DOUBLE_TAP_ACTION_EDIT) DOUBLE_TAP_ACTION_NONE else action
+    }
 
     init {
         doubleTapActionMap[DOUBLE_TAP_ACTION_NONE] =

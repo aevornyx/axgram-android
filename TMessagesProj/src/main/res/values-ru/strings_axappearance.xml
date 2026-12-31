@@ -21,4 +21,5 @@
     <string name="AxAppearanceThemesIcons">Темы, обои и иконки</string>
     <string name="AxSettingsFunctions">Функции AxGram</string>
     <string name="AxSettingsTelegram">Настройки Telegram</string>
+    <string name="AxDeleteNoArchive">Удалить без архива и истории правок</string>
 </resources>

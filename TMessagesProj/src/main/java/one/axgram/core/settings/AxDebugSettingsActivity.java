@@ -29,6 +29,7 @@ import org.telegram.ui.ProfileActivity;
 import java.util.ArrayList;
 
 import one.axgram.core.AxLegacyConfig;
+import one.axgram.core.helpers.AppRestartHelper;
 import one.axgram.core.config.CellGroup;
 import one.axgram.core.config.ConfigItem;
 import one.axgram.core.helpers.remote.AxUpdateConfig;
@@ -58,11 +59,20 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
             },
             AndroidUtilities.getBuildVersionInfo()));
 
+    // 语言
+    private final AbstractConfigCell languageInfoRow = cellGroup.appendCell(new ConfigCellTextDetail(
+            new LanguageInfoConfigItem(),
+            (view, position) -> {
+                AndroidUtilities.addToClipboard(LanguageInfoConfigItem.getLanguageInfo());
+                AlertUtil.showToast(LocaleController.getString(R.string.TextCopied));
+            },
+            LanguageInfoConfigItem.getLanguageInfo()));
+
     // 启用/关闭日志
     private final AbstractConfigCell logsEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(
             new LogsEnabledConfigItem(),
             null,
-            BuildVars.LOGS_ENABLED ? LocaleController.getString(R.string.DebugMenuDisableLogs) : LocaleController.getString(R.string.DebugMenuEnableLogs)));
+            LocaleController.getString(R.string.DebugMenuEnableLogs)));
 
     // 切换版本
     private final AbstractConfigCell switchVersionRow = cellGroup.appendCell(new ConfigCellText("SwitchVersion", () -> {
@@ -90,6 +100,8 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
             new AutoUpdateChannelConfigItem(),
             autoUpdateChannelOptions,
             null));
+
+    private final AbstractConfigCell restartAppRow = cellGroup.appendCell(new ConfigCellText("RestartApp", AppRestartHelper::triggerRebirth));
 
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -123,10 +135,6 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
             AbstractConfigCell cell = cellGroup.rows.get(position);
             if (cell instanceof ConfigCellTextCheck) {
                 ((ConfigCellTextCheck) cell).onClick((TextCheckCell) view);
-                // 日志开关切换后立即刷新并按需显示/隐藏日志子菜单
-                if (position == cellGroup.rows.indexOf(logsEnabledRow)) {
-                    updateRows();
-                }
             } else if (cell instanceof ConfigCellTextDetail) {
                 RecyclerListView.OnItemClickListener o = ((ConfigCellTextDetail) cell).onItemClickListener;
                 if (o != null) {
@@ -143,7 +151,7 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
         listView.setOnItemLongClickListener((view, position, x, y) -> {
             var holder = listView.findViewHolderForAdapterPosition(position);
             if (holder != null && listAdapter.isEnabled(holder)) {
-                createLongClickDialog(context, AxDebugSettingsActivity.this, "debug", position);
+                createLongClickDialog(view, AxDebugSettingsActivity.this, "debug", position);
                 return true;
             }
             return false;
@@ -174,14 +182,6 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{EmptyCell.class, TextSettingsCell.class, TextCheckCell.class, HeaderCell.class, TextDetailSettingsCell.class, NotificationsCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
-
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_avatar_actionBarIconBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_avatar_actionBarSelectorBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
@@ -214,21 +214,6 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
     protected void setCanNotChange() {
         super.setCanNotChange();
 
-        cellGroup.rows.remove(logsHeaderRow);
-        cellGroup.rows.remove(sendLogsRow);
-        cellGroup.rows.remove(sendLastLogsRow);
-        cellGroup.rows.remove(clearLogsRow);
-        cellGroup.rows.remove(divider1);
-
-        if (BuildVars.LOGS_ENABLED) {
-            int idx = cellGroup.rows.indexOf(divider0);
-            cellGroup.rows.add(++idx, logsHeaderRow);
-            cellGroup.rows.add(++idx, sendLogsRow);
-            cellGroup.rows.add(++idx, sendLastLogsRow);
-            cellGroup.rows.add(++idx, clearLogsRow);
-            cellGroup.rows.add(++idx, divider1);
-        }
-
         addRowsToMap();
     }
 
@@ -250,12 +235,26 @@ public class AxDebugSettingsActivity extends BaseAxLegacySettingsActivity {
 
     private static class VersionInfoConfigItem extends ConfigItem {
         VersionInfoConfigItem() {
-            super("VersionInfo", configTypeString, "");
+            super("Info", configTypeString, "");
             value = AndroidUtilities.getBuildVersionInfo();
         }
 
         @Override
         public void saveConfig() {}
+    }
+
+    private static class LanguageInfoConfigItem extends ConfigItem {
+        LanguageInfoConfigItem() {
+            super("Language", configTypeString, "");
+            value = getLanguageInfo();
+        }
+
+        @Override
+        public void saveConfig() {}
+
+        public static String getLanguageInfo() {
+            return LocaleController.getLocaleStringIso639();
+        }
     }
 
     private static class LogsEnabledConfigItem extends ConfigItem {

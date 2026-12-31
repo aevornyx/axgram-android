@@ -927,6 +927,27 @@ public class AxDeletedMessages extends SQLiteOpenHelper {
         }
     }
 
+    /** Called on the storage queue. Only the explicitly selected IDs in this account and dialog. */
+    public void purgeSelection(int account, long owner, long dialogId, List<Integer> ids, AxMessageHistory history) {
+        if (owner <= 0 || dialogId == 0 || owner != accountOwnerResolver.getOwnerId(account)) return;
+        for (int start = 0; start < ids.size(); start += 400) {
+            int end = Math.min(start + 400, ids.size());
+            String[] args = new String[2 + end - start];
+            args[0] = Long.toString(owner);
+            args[1] = Long.toString(dialogId);
+            StringBuilder where = new StringBuilder("owner_id=? AND dialog_id=? AND message_id IN (");
+            for (int i = start; i < end; i++) {
+                if (i != start) where.append(',');
+                where.append('?');
+                args[i - start + 2] = Integer.toString(ids.get(i));
+                sessionCache.remove(account, owner, dialogId, ids.get(i));
+            }
+            String selection = where.append(')').toString();
+            deleteEntries(selection, args);
+            history.getWritableDatabase().delete("versions", selection, args);
+        }
+    }
+
     public void deleteOne(int account, long dialogId, int messageId) {
         long ownerId = accountOwnerResolver.getOwnerId(account);
         if (ownerId <= 0) {

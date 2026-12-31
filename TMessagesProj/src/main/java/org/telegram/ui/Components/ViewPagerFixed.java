@@ -53,11 +53,13 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Stories.recorder.HintView2;
 
 import java.util.ArrayList;
 
+import one.axgram.core.AxCoreConfig;
 import one.axgram.extra.AxConfig;
 import one.axgram.extra.TabStyle;
 
@@ -108,11 +110,44 @@ public class ViewPagerFixed extends FrameLayout {
                     tabsView.selectTab(nextPosition, currentPosition, currentProgress);
                 }
             }
-            onTabAnimationUpdate(false);
+            onTabAnimationUpdateInternal(false);
         }
     };
     private Rect rect = new Rect();
     private boolean allowDisallowInterceptTouch = true;
+
+    private final ArrayList<OnTabAnimationUpdateListener> onTabAnimationUpdateListeners = new ArrayList<>();
+    private final ArrayList<OnScrollListener> onScrollListeners = new ArrayList<>();
+
+    public void addOnTabAnimationUpdateListener(OnTabAnimationUpdateListener listener) {
+        onTabAnimationUpdateListeners.add(listener);
+    }
+
+    protected final void onTabAnimationUpdateInternal(boolean manual) {
+        for (OnTabAnimationUpdateListener onTabAnimationUpdateListener : onTabAnimationUpdateListeners) {
+            onTabAnimationUpdateListener.onTabAnimationUpdate(manual);
+        }
+
+        onTabAnimationUpdate(manual);
+    }
+
+    public interface OnTabAnimationUpdateListener {
+        void onTabAnimationUpdate(boolean manual);
+    }
+
+    public interface OnScrollListener {
+        void onScrolled(int dx);
+    }
+
+    public void addOnScrollListener(@NonNull OnScrollListener listener) {
+        if (!onScrollListeners.contains(listener)) {
+            onScrollListeners.add(listener);
+        }
+    }
+
+    public void removeOnScrollListener(@NonNull OnScrollListener listener) {
+        onScrollListeners.remove(listener);
+    }
 
     public void onTabAnimationUpdate(boolean manual) {
 
@@ -257,7 +292,7 @@ public class ViewPagerFixed extends FrameLayout {
                 setTranslationX(viewPages[0], viewPages[0].getMeasuredWidth() * progress);
             }
             currentProgress = progress;
-            onTabAnimationUpdate(true);
+            onTabAnimationUpdateInternal(true);
             if (tabsView != null) {
                 tabsView.listView.invalidate();
                 tabsView.listView.invalidateViews();
@@ -275,7 +310,7 @@ public class ViewPagerFixed extends FrameLayout {
                     viewPages[1] = null;
                 }
                 manualScrolling = null;
-                onTabAnimationUpdate(true);
+                onTabAnimationUpdateInternal(true);
                 if (tabsView != null) {
                     tabsView.listView.invalidate();
                     tabsView.listView.invalidateViews();
@@ -353,7 +388,7 @@ public class ViewPagerFixed extends FrameLayout {
                     setTranslationX(viewPages[1], -viewPages[0].getMeasuredWidth() * (1f - progress));
                     setTranslationX(viewPages[0], viewPages[0].getMeasuredWidth() * progress);
                 }
-                onTabAnimationUpdate(false);
+                onTabAnimationUpdateInternal(false);
             }
 
             @Override
@@ -415,7 +450,17 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     protected void setTranslationX(View view, float tx) {
-        view.setTranslationX(tx);
+        final int translationX = Math.round(tx);
+        final int previousTranslationX = Math.round(view.getTranslationX());
+        view.setTranslationX(translationX);
+        if (view == viewPages[0]) {
+            final int dx = previousTranslationX - translationX;
+            if (dx != 0) {
+                for (int i = 0; i < onScrollListeners.size(); i++) {
+                    onScrollListeners.get(i).onScrolled(dx);
+                }
+            }
+        }
     }
 
     protected void invalidateBlur() {
@@ -441,7 +486,7 @@ public class ViewPagerFixed extends FrameLayout {
         if (tabsView != null) {
             tabsView.selectTab(nextPosition, currentPosition, currentProgress);
         }
-        onTabAnimationUpdate(false);
+        onTabAnimationUpdateInternal(false);
     }
 
     private void updateViewForIndex(int index) {
@@ -462,7 +507,7 @@ public class ViewPagerFixed extends FrameLayout {
                 parent.removeView(v);
             }
             addView(v);
-            v.setTranslationX(getMeasuredWidth());
+            v.setTranslationX(index == 0 ? 0 : getMeasuredWidth());
             viewPages[index] = v;
             adapter.bindView(viewPages[index], adapterPosition, viewTypes[index]);
             viewPages[index].setVisibility(View.VISIBLE);
@@ -481,6 +526,7 @@ public class ViewPagerFixed extends FrameLayout {
                 } else {
                     viewsByType.remove(viewTypes[index]);
                 }
+                v.setTranslationX(index == 0 ? 0 : getMeasuredWidth());
                 addView(v);
                 viewPages[index] = v;
                 viewPages[index].setVisibility(View.VISIBLE);
@@ -555,7 +601,7 @@ public class ViewPagerFixed extends FrameLayout {
                 setTranslationX(viewPages[1], -viewPages[0].getMeasuredWidth());
             }
         }
-        onTabAnimationUpdate(false);
+        onTabAnimationUpdateInternal(false);
         return true;
     }
 
@@ -653,7 +699,7 @@ public class ViewPagerFixed extends FrameLayout {
                     if (tabsView != null) {
                         tabsView.selectTab(nextPosition, currentPosition, currentProgress);
                     }
-                    onTabAnimationUpdate(false);
+                    onTabAnimationUpdateInternal(false);
                 }
             }
             if (maybeStartTracking && !startedTracking) {
@@ -679,7 +725,7 @@ public class ViewPagerFixed extends FrameLayout {
                 if (tabsView != null) {
                     tabsView.selectTab(nextPosition, currentPosition, currentProgress);
                 }
-                onTabAnimationUpdate(false);
+                onTabAnimationUpdateInternal(false);
             }
         } else if (ev == null || ev.getPointerId(0) == startedTrackingPointerId && (ev.getAction() == MotionEvent.ACTION_CANCEL || ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_POINTER_UP)) {
             if (velocityTracker != null) {
@@ -798,7 +844,7 @@ public class ViewPagerFixed extends FrameLayout {
                             tabsView.setEnabled(true);
                         }
 
-                        onTabAnimationUpdate(false);
+                        onTabAnimationUpdateInternal(false);
                         onScrollEnd();
                         notificationsLocker.unlock();
                     }
@@ -807,7 +853,7 @@ public class ViewPagerFixed extends FrameLayout {
                 tabsAnimationInProgress = true;
                 startedTracking = false;
 
-                onTabAnimationUpdate(false);
+                onTabAnimationUpdateInternal(false);
             } else {
                 maybeStartTracking = false;
                 if (tabsView != null) {
@@ -860,7 +906,7 @@ public class ViewPagerFixed extends FrameLayout {
                 }
                 cancel = true;
             }
-            onTabAnimationUpdate(true);
+            onTabAnimationUpdateInternal(true);
             if (cancel) {
                 //showScrollbars(true);
                 if (tabsAnimation != null) {
@@ -883,7 +929,7 @@ public class ViewPagerFixed extends FrameLayout {
     public void setPosition(int position) {
         if (adapter == null) {
             currentPosition = position;
-            onTabAnimationUpdate(false);
+            onTabAnimationUpdateInternal(false);
         }
         if (tabsAnimation != null) {
             tabsAnimation.cancel();
@@ -903,9 +949,9 @@ public class ViewPagerFixed extends FrameLayout {
             onItemSelected(viewPages[0], oldView, currentPosition, oldPosition);
             setTranslationX(viewPages[0], 0);
             if (tabsView != null) {
-                tabsView.selectTab(currentPosition, nextPosition, currentProgress);
+                tabsView.selectTab(nextPosition, currentPosition, currentProgress);
             }
-            onTabAnimationUpdate(true);
+            onTabAnimationUpdateInternal(true);
         }
     }
 
@@ -918,7 +964,7 @@ public class ViewPagerFixed extends FrameLayout {
                 viewPages[1] = null;
             }
             setTranslationX(viewPages[0], 0);
-            onTabAnimationUpdate(true);
+            onTabAnimationUpdateInternal(true);
         }
     }
 
@@ -1011,7 +1057,7 @@ public class ViewPagerFixed extends FrameLayout {
             if (viewPages[0] != null) {
                 tabsAnimation.playTogether(translateAnimator(viewPages[0], 0));
             }
-            onTabAnimationUpdate(true);
+            onTabAnimationUpdateInternal(true);
 
             tabsView.indicatorProgress2 = 0;
             tabsView.listView.invalidateViews();
@@ -1226,7 +1272,7 @@ public class ViewPagerFixed extends FrameLayout {
                         tabsView.setEnabled(true);
                     }
 
-                    onTabAnimationUpdate(false);
+                    onTabAnimationUpdateInternal(false);
                     onScrollEnd();
                     notificationsLocker.unlock();
                 }
@@ -1235,7 +1281,7 @@ public class ViewPagerFixed extends FrameLayout {
             tabsAnimationInProgress = true;
             startedTracking = false;
 
-            onTabAnimationUpdate(false);
+            onTabAnimationUpdateInternal(false);
         } else {
             maybeStartTracking = false;
             if (tabsView != null) {
@@ -1248,7 +1294,7 @@ public class ViewPagerFixed extends FrameLayout {
         }
     }
 
-    public static class TabsView extends FrameLayout {
+    public static class TabsView extends FrameLayout implements Theme.Colorable {
 
         private float overrideFromX;
         private float overrideFromW;
@@ -1674,7 +1720,7 @@ public class ViewPagerFixed extends FrameLayout {
                     listView.setSelectorRadius(6);
                 }
             }
-            listView.setSelectorDrawableColor(Theme.getColor(selectorColorKey, resourcesProvider));
+            ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
             listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
                 @Override
                 public void smoothScrollToPosition(RecyclerView recyclerView, RecyclerView.State state, int position) {
@@ -2052,11 +2098,18 @@ public class ViewPagerFixed extends FrameLayout {
                             final float TAB_INTERNAL_PADDING = 12.5f;
                             final float add = additionalTabWidth / 2f;
                             final int y = height / 2 - dp(14);
+                            if (AxConfig.INSTANCE.getTabStyleStroke().Bool()) {
+                                selectorDrawable.setStroke(AndroidUtilities.dp(1), Theme.getColor(activeTextColorKey, resourcesProvider));
+                                selectorDrawable.setColor(ColorUtils.setAlphaComponent(Theme.getColor(tabLineColorKey, resourcesProvider), 50));
+                            } else {
+                                selectorDrawable.setStroke(0, 0);
+                                selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
+                            }
                             selectorDrawable.setBounds(
                                 (int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y,
                                 (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add),
                                 y + dp(28));
-                            selectorDrawable.setAlpha(31);
+                            selectorDrawable.setAlpha(AxConfig.INSTANCE.getTabStyleStroke().Bool() ? 255 : 31);
                             selectorDrawable.draw(canvas);
                         } else {
                             selectorDrawable.setBounds(indicatorX, (int) (height - AndroidUtilities.dpr(4) + hideProgress * AndroidUtilities.dpr(4)), indicatorX + indicatorWidth, (int) (height + hideProgress * AndroidUtilities.dpr(4)));
@@ -2090,13 +2143,18 @@ public class ViewPagerFixed extends FrameLayout {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
 
+        @Override
         public void updateColors() {
             if (blurredBackgroundDrawable != null) {
                 blurredBackgroundDrawable.updateColors();
             }
-            selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
-            listView.invalidateViews();
-            listView.invalidate();
+            if (selectorDrawable != null) {
+                selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
+            }
+            if (listView != null) {
+                listView.invalidateViews();
+                listView.invalidate();
+            }
             invalidate();
         }
 
@@ -2163,7 +2221,10 @@ public class ViewPagerFixed extends FrameLayout {
             animatingIndicatorProgress = progress;
             listView.invalidateViews();
             invalidate();
-            scrollToChild(currentPosition);
+            // At progress 1 the selected tab is nextPosition (the pager resets with
+            // selectTab(0, current, 1f)); scrolling to currentPosition there would pull the
+            // strip back to the first tab and push the selected one off screen.
+            scrollToChild(progress >= 1.0f ? nextPosition : currentPosition);
 
             if (progress >= 1.0f) {
                 manualScrollingToPosition = -1;
@@ -2341,40 +2402,6 @@ public class ViewPagerFixed extends FrameLayout {
                     if (v != null) {
                         return v;
                     }
-                }
-            }
-        }
-        return null;
-    }
-
-    public void drawForBlur(Canvas blurCanvas) {
-        for (int i = 0 ; i < viewPages.length; i++) {
-            if (viewPages[i] != null && viewPages[i].getVisibility() == View.VISIBLE) {
-                RecyclerListView recyclerListView = findRecyclerView(viewPages[i]);
-                if (recyclerListView != null) {
-                    for (int j = 0; j < recyclerListView.getChildCount(); j++) {
-                        View child = recyclerListView.getChildAt(j);
-                        if (child.getY() < dp(203) + dp(100)) {
-                            int restore = blurCanvas.save();
-                            blurCanvas.translate(viewPages[i].getX(), getY() + viewPages[i].getY() + recyclerListView.getY() + child.getY());
-                            child.draw(blurCanvas);
-                            blurCanvas.restoreToCount(restore);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private RecyclerListView findRecyclerView(View view) {
-        if (view instanceof ViewGroup) {
-            ViewGroup viewGroup = (ViewGroup) view;
-            for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                View child = viewGroup.getChildAt(i);
-                if (child instanceof RecyclerListView) {
-                    return (RecyclerListView) child;
-                } else if (child instanceof ViewGroup) {
-                    findRecyclerView(child);
                 }
             }
         }

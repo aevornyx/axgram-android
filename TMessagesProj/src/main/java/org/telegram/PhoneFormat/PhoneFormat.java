@@ -184,6 +184,15 @@ public class PhoneFormat {
     }
 
     @NonNull
+    public String formatForProfile(String number) {
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("profilePhoneFormat")) {
+            return format(number);
+        }
+        return one.axgram.core.settings.AxPluginHooks.runMethodHook("profilePhoneFormat", this, String.class,
+                new Class<?>[]{String.class}, new Object[]{number}, args -> format((String) args[0]));
+    }
+
+    @NonNull
     public String format(String orig) {
         if (!initialzed) {
             return orig;

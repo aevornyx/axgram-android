@@ -44,7 +44,6 @@ import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.FragmentContextView;
-import org.telegram.ui.Components.PipRoundVideoView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
@@ -88,7 +87,7 @@ public class AxDeletedMessagesActivity extends BaseFragment implements Notificat
     private FragmentContextView playerPanel;
     private FrameLayout archiveListContainer;
     private FrameLayout roundPlayerContainer;
-    private com.google.android.exoplayer2.ui.AspectRatioFrameLayout roundAspect;
+    private org.telegram.ui.AspectRatioFrameLayout roundAspect;
     private android.view.TextureView roundTexture;
     private boolean archiveResumed;
     private boolean roundBound;
@@ -314,7 +313,7 @@ public class AxDeletedMessagesActivity extends BaseFragment implements Notificat
                 }
             });
             roundPlayerContainer.setClipToOutline(true);
-            roundAspect = new com.google.android.exoplayer2.ui.AspectRatioFrameLayout(context) {
+            roundAspect = new org.telegram.ui.AspectRatioFrameLayout(context) {
                 @Override public void setDrawingReady(boolean ready) {
                     boolean changed = isDrawingReady() != ready;
                     super.setDrawingReady(ready);

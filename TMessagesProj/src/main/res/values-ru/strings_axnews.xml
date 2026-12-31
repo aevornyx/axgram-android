@@ -1,0 +1,5 @@
+<resources>
+    <string name="AxNewsInsteadOfContacts">Новости вместо контактов</string>
+    <string name="AxNewsTabAccount">Нижняя панель этого аккаунта. При включении «Новостей» вкладка «Звонки» тоже скрывается.</string>
+    <string name="AxNewsTabUnavailable">Для этого аккаунта «Новости» пока недоступны.</string>
+</resources>

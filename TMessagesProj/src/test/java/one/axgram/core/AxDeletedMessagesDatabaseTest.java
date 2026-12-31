@@ -356,6 +356,45 @@ public class AxDeletedMessagesDatabaseTest {
         assertEquals("First account", archive.getMessage(2, -55, 7).message);
     }
 
+    @Test
+    public void purgeSelectionKeepsOtherAccountsChatsAndUnselectedIds() {
+        openArchive();
+        long owner = 1001L;
+        context.deleteDatabase("axgram_edits.db");
+        try (AxMessageHistory history = new AxMessageHistory(context)) {
+            TLRPC.TL_message first = lookupMessage("test");
+            TLRPC.TL_message next = lookupMessage("edited");
+            next.edit_date = 200;
+            ContentValues row = messageValues();
+            row.put("data", AxDeletedMessageCodec.encode(first));
+            row.put("owner_id", owner);
+            archive.getWritableDatabase().insertOrThrow("deleted_messages", null, row);
+            row.put("owner_id", 2002L);
+            archive.getWritableDatabase().insertOrThrow("deleted_messages", null, row);
+            row.put("owner_id", owner);
+            row.put("dialog_id", -56L);
+            archive.getWritableDatabase().insertOrThrow("deleted_messages", null, row);
+            row.put("dialog_id", -55L);
+            history.record(owner,-55,first,next);
+            history.record(owner,-56,first,next);
+            for (int id : new int[]{8,408}) {
+                first.id = id;
+                row.put("message_id", id);
+                row.put("data", AxDeletedMessageCodec.encode(first));
+                archive.getWritableDatabase().insertOrThrow("deleted_messages", null, row);
+            }
+            java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();
+            for (int i=7;i<=408;i++) if (i!=8) ids.add(i);
+            archive.purgeSelection(0,1002,-55,ids,history);
+            if (archive.getMessages(0,-55).size()!=3 || history.getVersions(owner,-55,7,Long.MAX_VALUE).isEmpty()) throw new IllegalStateException("Setup or owner isolation failed");
+            archive.purgeSelection(0,owner,-55,ids,history);
+            if (archive.getMessages(0,-55).size()!=1 || archive.getMessages(0,-55).get(0).id!=8 ||
+                    archive.getMessages(1,-55).size()!=1 || archive.getMessages(0,-56).size()!=1 ||
+                    !history.getVersions(owner,-55,7,Long.MAX_VALUE).isEmpty() ||
+                    history.getVersions(owner,-56,7,Long.MAX_VALUE).isEmpty()) throw new IllegalStateException("Purge isolation failed");
+        }
+    }
+
     private TLRPC.TL_message lookupMessage(String text) {
         TLRPC.TL_message message = new TLRPC.TL_message();
         message.id = 7;

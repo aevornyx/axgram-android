@@ -21,4 +21,6 @@
     <string name="AxAppearanceThemesIcons">Themes, wallpapers and icons</string>
     <string name="AxSettingsFunctions">AxGram features</string>
     <string name="AxSettingsTelegram">Telegram settings</string>
+    <string name="AxDeleteNoArchive">Delete without archive or edit history</string>
 </resources>
+ 

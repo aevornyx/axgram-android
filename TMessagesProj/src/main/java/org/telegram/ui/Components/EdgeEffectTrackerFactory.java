@@ -25,6 +25,13 @@ public final class EdgeEffectTrackerFactory extends RecyclerView.EdgeEffectFacto
         listeners.remove(listener);
     }
 
+    /** Current normalized stretch distance; legacy glow effects have no stretch distance. */
+    public float getDistance(@EdgeDirection int direction) {
+        final TrackingEdgeEffect edge = edgeEffects[direction];
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && edge != null && !edge.isFinished()
+                ? edge.getDistance() : 0.0f;
+    }
+
     public boolean hasVisibleEdges() {
         for (TrackingEdgeEffect edgeEffect : edgeEffects) {
             if (edgeEffect != null && edgeEffect.isVisible()) {
@@ -40,6 +47,11 @@ public final class EdgeEffectTrackerFactory extends RecyclerView.EdgeEffectFacto
             @NonNull RecyclerView view,
             @RecyclerView.EdgeEffectFactory.EdgeDirection int direction
     ) {
+        final TrackingEdgeEffect previous = edgeEffects[direction];
+        if (previous != null) {
+            // the list drops its effects on a size change: a visible one ends here, no later call reports it
+            previous.detach();
+        }
         final TrackingEdgeEffect edgeEffect = new TrackingEdgeEffect(view, direction, this::onEdgeEffectVisibilityChange);
         edgeEffects[direction] = edgeEffect;
         return edgeEffect;
@@ -78,7 +90,24 @@ public final class EdgeEffectTrackerFactory extends RecyclerView.EdgeEffectFacto
         }
 
         private boolean lastVisibility;
+        private boolean detached;
+
+        /** Replaced by a new effect: reported as gone if it was shown, and silent from now on. */
+        void detach() {
+            view.removeCallbacks(mCheckEdgeVisibility);
+            if (lastVisibility) {
+                lastVisibility = false;
+                if (listener != null) {
+                    listener.onEdgeEffectVisibilityChange(direction, false);
+                }
+            }
+            detached = true;
+        }
+
         private void checkEdgeVisibility() {
+            if (detached) {
+                return;
+            }
             final boolean isVisible = isVisible();
             if (lastVisibility != isVisible) {
                 lastVisibility = isVisible;

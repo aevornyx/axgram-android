@@ -8,16 +8,19 @@
 
 package org.telegram.messenger;
 
+import one.axgram.extra.AxConfig;
+
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.SparseArray;
 
 import androidx.annotation.IntDef;
 import androidx.collection.LongSparseArray;
 
-import com.google.android.exoplayer2.util.Log;
+
 
 import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.messenger.voip.Instance;
@@ -572,7 +575,7 @@ public class ChatObject {
             final TL_phone.getGroupParticipants req = new TL_phone.getGroupParticipants();
             req.call = getInputGroupCall();
             req.offset = nextLoadOffset != null ? nextLoadOffset : "";
-            req.limit = isConference ? currentAccount.getMessagesController().conferenceCallSizeLimit : 20;
+            req.limit = isConference ? currentAccount.getMessagesController().config.conferenceCallSizeLimit.get() : 20;
             currentAccount.getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 loadingMembers = false;
                 if (fromBegin) {
@@ -2020,6 +2023,10 @@ public class ChatObject {
     }
 
 
+    public static boolean isCommunityCollapsedInDialogs(TLRPC.Chat community) {
+        return community != null && community.collapsed_in_dialogs && !AxConfig.INSTANCE.getDisableCommunityChatGrouping().Bool();
+    }
+
     public static boolean isCollapsedInCommunity(int currentAccount, long dialogId) {
         if (dialogId > 0) {
             return isUserCollapsedInCommunity(currentAccount, MessagesController.getInstance(currentAccount).getUser(dialogId));
@@ -2033,7 +2040,7 @@ public class ChatObject {
             return false;
         }
         final TLRPC.Chat community = chats.get(chat.linked_community_id);
-        return community != null && community.collapsed_in_dialogs;
+        return isCommunityCollapsedInDialogs(community);
     }
 
     public static boolean isChatCollapsedInCommunity(int currentAccount, TLRPC.Chat chat) {
@@ -2042,7 +2049,7 @@ public class ChatObject {
         }
 
         final TLRPC.Chat community = MessagesController.getInstance(currentAccount).getChat(chat.linked_community_id);
-        return community != null && community.collapsed_in_dialogs;
+        return isCommunityCollapsedInDialogs(community);
     }
 
     public static boolean isUserCollapsedInCommunity(LongSparseArray<TLRPC.Chat> chats, TLRPC.User user) {
@@ -2050,7 +2057,7 @@ public class ChatObject {
             return false;
         }
         final TLRPC.Chat community = chats.get(user.linked_community_id);
-        return community != null && community.collapsed_in_dialogs;
+        return isCommunityCollapsedInDialogs(community);
     }
 
     public static boolean isUserCollapsedInCommunity(int currentAccount, TLRPC.User user) {
@@ -2059,7 +2066,7 @@ public class ChatObject {
         }
 
         final TLRPC.Chat community = MessagesController.getInstance(currentAccount).getChat(user.linked_community_id);
-        return community != null && community.collapsed_in_dialogs;
+        return isCommunityCollapsedInDialogs(community);
     }
 
     public static boolean isCommunity(TLRPC.Chat chat) {
@@ -2644,9 +2651,32 @@ public class ChatObject {
     }
 
     public static boolean areTabsEnabled(TLRPC.Chat chat) {
-        if (chat != null && DialogConfig.hasCustomForumTabsConfig(-chat.id)) {
-            return DialogConfig.isCustomForumTabsEnable(-chat.id);
+        if (!one.axgram.core.settings.AxPluginHooks.hasMethodHooks("forumTabs")) {
+            return axOriginalAreTabsEnabled(chat);
+        }
+        return one.axgram.core.settings.AxPluginHooks.runMethodHook("forumTabs", null, Boolean.class,
+                new Class<?>[]{TLRPC.Chat.class}, new Object[]{chat},
+                axValues -> axOriginalAreTabsEnabled((TLRPC.Chat) axValues[0]));
+    }
+
+    private static boolean axOriginalAreTabsEnabled(TLRPC.Chat chat) {
+        if (chat != null) {
+            int layout = DialogConfig.getCustomForumTabsMode(-chat.id);
+            if (layout != DialogConfig.FORUM_LAYOUT_DEFAULT) {
+                return layout == DialogConfig.FORUM_LAYOUT_TABS;
+            }
         }
         return SharedConfig.forceForumTabs || chat != null && chat.forum_tabs;
+    }
+
+    /** The topics in a panel that slides in from the right: a forum's own choice, apart from its tabs; always in direct messages. */
+    public static boolean isSidebarEnabled(TLRPC.Chat chat) {
+        if (chat != null) {
+            final int forumLayout = DialogConfig.getCustomForumTabsMode(-chat.id);
+            if (forumLayout != DialogConfig.FORUM_LAYOUT_DEFAULT) {
+                return forumLayout == DialogConfig.FORUM_LAYOUT_SIDEBAR;
+            }
+        }
+        return chat != null && (chat.forum && chat.forum_sidebar || chat.monoforum);
     }
 }

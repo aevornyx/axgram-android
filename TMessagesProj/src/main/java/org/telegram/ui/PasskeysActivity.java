@@ -19,9 +19,11 @@ import android.widget.TextView;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.PasskeysController;
@@ -35,6 +37,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.Bulletin;
@@ -52,7 +55,8 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 import java.util.ArrayList;
 
-@RequiresApi(api = 28)
+import one.axgram.core.passkey.PasskeyQr;
+
 public class PasskeysActivity extends BaseFragment {
 
     private UniversalRecyclerView listView;
@@ -64,11 +68,16 @@ public class PasskeysActivity extends BaseFragment {
     }
 
     @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
+    @Override
     public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(getString(R.string.Passkey));
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        setHasOwnBackground(true);
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setTitle(getString(R.string.Passkey));
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -78,13 +87,11 @@ public class PasskeysActivity extends BaseFragment {
         });
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, null);
         listView.setSections();
+        listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
 
         return fragmentView = contentView;
     }
@@ -99,15 +106,18 @@ public class PasskeysActivity extends BaseFragment {
             final TL_account.Passkey passkey = passkeys.get(i);
             items.add(PasskeyCell.Factory.of(passkey, this::openMenu));
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (passkeys.size() + 1 <= getMessagesController().config.passkeysAccountPasskeysMax.get()) {
-                addPasskeyRow = items.size();
+        if (passkeys.size() + 1 <= getMessagesController().config.passkeysAccountPasskeysMax.get()) {
+            addPasskeyRow = items.size();
+            items.add(UItem.asButton(-3, R.drawable.msg_qrcode, getString(R.string.CreatePassQR)).accent());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 items.add(UItem.asButton(-1, R.drawable.menu_passkey_add, getString(R.string.PasskeyAdd)).accent());
             }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             items.add(UItem.asButton(-2, R.drawable.menu_settings, getString(R.string.Settings)).accent());
         }
-        items.add(UItem.asShadow(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.PasskeyInfo), () -> {
-            showLearnSheet(getContext(), currentAccount, resourceProvider, Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && passkeys.size() + 1 <= getMessagesController().config.passkeysAccountPasskeysMax.get());
+        items.add(UItem.asShadow(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.PassQRAbout) + "\n\n" + getString(R.string.PasskeyInfo), () -> {
+            showLearnSheet(getContext(), currentAccount, resourceProvider, passkeys.size() + 1 <= getMessagesController().config.passkeysAccountPasskeysMax.get());
         }), true)));
     }
 
@@ -156,8 +166,8 @@ public class PasskeysActivity extends BaseFragment {
     }
 
     private void onItemClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == -1) {
-            PasskeysController.create(getContext(), currentAccount, (passkey, error) -> {
+        if (item.id == -1 || item.id == -3) {
+            Utilities.Callback2<TL_account.Passkey, String> done = (passkey, error) -> {
                 if (error != null) {
                     if ("CANCELLED".equalsIgnoreCase(error))
                         return;
@@ -174,8 +184,11 @@ public class PasskeysActivity extends BaseFragment {
                     MessagesController.getInstance(currentAccount).removeSuggestion(0, "SETUP_PASSKEY");
                     added(passkey);
                 }
-            });
+            };
+            if (item.id == -1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PasskeysController.create(getContext(), currentAccount, done);
+            if (item.id == -3) PasskeyQr.create(getContext(), currentAccount, done);
         } else if (item.id == -2) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return;
             PasskeysController.openSettings(getParentActivity());
         } else if (item.object != null) {
             openMenu(view);
@@ -194,7 +207,33 @@ public class PasskeysActivity extends BaseFragment {
             .show(true);
     }
 
-    public static class PasskeyCell extends FrameLayout {
+    public static class PasskeyCell extends FrameLayout implements Theme.Colorable {
+
+        // imageView's color filter: a theme color (multAlpha(windowBackgroundWhiteBlackText, .3f)) while themedImageFilter
+        private boolean themedImageFilter;
+        private int themedImageColor;
+
+        private void setThemedImageFilter() {
+            themedImageColor = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.3f);
+            themedImageFilter = true;
+            imageView.setColorFilter(new PorterDuffColorFilter(themedImageColor, PorterDuff.Mode.SRC_IN));
+        }
+
+        @Override
+        public void updateColors() {
+            try {
+                if (!themedImageFilter || imageView == null) {
+                    return;
+                }
+                final int color = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.3f);
+                if (color != themedImageColor) {
+                    themedImageColor = color;
+                    imageView.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
 
         private final int currentAccount;
         private final Theme.ResourcesProvider resourcesProvider;
@@ -217,7 +256,7 @@ public class PasskeysActivity extends BaseFragment {
 
             imageView = new BackupImageView(context);
             imageView.setImageResource(R.drawable.msg2_permissions);
-            imageView.setColorFilter(new PorterDuffColorFilter(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.3f), PorterDuff.Mode.SRC_IN));
+            setThemedImageFilter();
             imageBackgroundView.addView(imageView, LayoutHelper.createFrame(36, 36, Gravity.CENTER));
 
             titleView = TextHelper.makeTextView(context, 15, Theme.key_windowBackgroundWhiteBlackText, true);
@@ -233,8 +272,8 @@ public class PasskeysActivity extends BaseFragment {
             optionsView = new ImageView(context);
             optionsView.setScaleType(ImageView.ScaleType.CENTER);
             optionsView.setImageResource(R.drawable.ic_ab_other);
-            optionsView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), PorterDuff.Mode.SRC_IN));
-            optionsView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+            ThemeBind.colorFilter(optionsView, Theme.key_windowBackgroundWhiteGrayText, PorterDuff.Mode.SRC_IN);
+            ThemeBind.selectorBackground(optionsView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             addView(optionsView, LayoutHelper.createFrame(32, 32, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 13, 0));
         }
 
@@ -245,18 +284,19 @@ public class PasskeysActivity extends BaseFragment {
                 imageView.setAnimatedEmojiDrawable(AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW, passkey.software_emoji_id));
                 imageBackgroundView.setBackground(null);
                 imageView.setColorFilter(null);
+                themedImageFilter = false;
                 imageView.setScaleX(1.0f);
                 imageView.setScaleY(1.0f);
             } else {
-                imageBackgroundView.setBackground(Theme.createRoundRectDrawable(dp(4), Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.04f)));
-                imageView.setColorFilter(new PorterDuffColorFilter(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.3f), PorterDuff.Mode.SRC_IN));
-                imageView.setImageResource(R.drawable.msg2_permissions);
+                ThemeBind.fillBackground(imageBackgroundView, Theme.createRoundRectDrawable(dp(4), Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.04f)), ThemeBind.multAlpha(Theme.key_windowBackgroundWhiteBlackText, 0.04f), resourcesProvider);
+                setThemedImageFilter();
+                imageView.setImageResource(PasskeyQr.isKnownPassQR(passkey.id) ? R.drawable.msg_qrcode : R.drawable.msg2_permissions);
                 imageView.setScaleX(0.666f);
                 imageView.setScaleY(0.666f);
                 imageView.setAnimatedEmojiDrawable(null);
             }
             if (TextUtils.isEmpty(passkey.name)) {
-                titleView.setText(getString(R.string.PasskeyUnknown));
+                titleView.setText(getString(PasskeyQr.isKnownPassQR(passkey.id) ? R.string.PassQR : R.string.PasskeyUnknown));
             } else {
                 titleView.setText(passkey.name);
             }
@@ -350,7 +390,7 @@ public class PasskeysActivity extends BaseFragment {
         button.setOnClickListener(v -> {
             if (button.isLoading()) return;
             button.setLoading(true);
-            PasskeysController.create(context, currentAccount, (passkey, error) -> {
+            PasskeyQr.create(context, currentAccount, (passkey, error) -> {
                 button.setLoading(false);
                 if ("CANCELLED".equalsIgnoreCase(error))
                     return;
@@ -419,9 +459,10 @@ public class PasskeysActivity extends BaseFragment {
     public boolean isSupportEdgeToEdge() {
         return true;
     }
+
+    @Nullable
     @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        listView.setPadding(0, 0, 0, bottom);
-        listView.setClipToPadding(false);
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return listView;
     }
 }

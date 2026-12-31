@@ -43,6 +43,9 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     @Override
     protected String getTag() {
+        if (BuildConfig.AX_PLUGINS_ENABLED) {
+            return AxLegacyConfig.autoUpdateReleaseChannel >= 2 ? "updatefulltest" : "updatefullv1";
+        }
         return AxLegacyConfig.autoUpdateReleaseChannel >= 2 ? "updatetest" : "updatev2";
     }
 

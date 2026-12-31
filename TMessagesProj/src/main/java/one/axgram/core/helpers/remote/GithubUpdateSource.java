@@ -124,7 +124,7 @@ public class GithubUpdateSource {
             Matcher m = APK_NAME.matcher(asset.optString("name", ""));
             if (!m.matches()) continue;
 
-            int rank = abiRank(m.group(3), abis);
+            int rank = editionAbiRank(m.group(3), abis, BuildConfig.AX_PLUGINS_ENABLED);
             if (rank == Integer.MAX_VALUE) continue;
 
             int code = Integer.parseInt(m.group(2));
@@ -154,7 +154,10 @@ public class GithubUpdateSource {
     }
 
     /** Чем меньше число, тем предпочтительнее ABI для этого устройства. */
-    private static int abiRank(String abi, String[] supported) {
+    private static int editionAbiRank(String assetTarget, String[] supported, boolean full) {
+        boolean fullAsset = assetTarget.startsWith("full-");
+        if (fullAsset != full) return Integer.MAX_VALUE;
+        String abi = fullAsset ? assetTarget.substring("full-".length()) : assetTarget;
         for (int i = 0; i < supported.length; i++) {
             if (supported[i].equals(abi)) {
                 return i;

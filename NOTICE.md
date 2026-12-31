@@ -220,3 +220,28 @@ AxChatDefaults and their regression tests. Original authorship and licensing rem
 ## AxGram login navigation, 1268 (2026-10-31)
 
 LoginActivity now exposes back navigation throughout ordinary authentication pages, returns primary phone entry to IntroActivity appearance selection, and uses a 48dp back-button touch target. Account addition and management keep existing cancellation routes; Telegram mandatory email prompts retain their own restrictions. Authentication requests and registration logic are unchanged.
+
+
+## AxGram Android
+
+## Android 13.4.6 · сборка 1279
+
+**Lite** сохраняет основные функции AxGram без плагинов. Для большинства телефонов подходит APK arm64-v8a без слова full в имени. Для 32-битных устройств есть armeabi-v7a. Нужен Android 6 или новее.
+
+**Full** для Android 7+ и ARM64 включает плагины в режиме бета. Совместимость зависит от плагина. Возможны зависания и вылеты. Сторонний код может получить доступ к данным приложения. Устанавливайте только проверенные плагины. Если приложение перестало открываться, отключите плагины через ярлык **AxGram · SOS**.
+
+В настройках AxGram откройте «Плагины», чтобы добавить канал, установить файл, посмотреть код или изменить настройки плагина. SDK основан на [exteraGram](https://github.com/exteraSquad/exteraGram). AxGram — самостоятельный изменённый проект. См. [лицензию](EXTERAGRAM_LICENSE) и [дополнительные условия](EXTERAGRAM_ADDITIONAL_TERMS.md).
+
+### Что изменилось
+
+- Кружки по умолчанию начинаются с фронтальной камеры. Переключение во время записи больше не влияет на следующий кружок.
+- В разделе «Видеосообщения» можно включить выбор камеры до записи. Короткое нажатие на значок видеокамеры откроет меню.
+- Исправлены ссылки в примере сообщения и названия приложения в переводах.
+- Обновлена основа Telegram до 13.4.6.
+- Добавлены удаление без сохранения в архиве и относительное время последнего посещения.
+- Исправлены ошибки отображения верхней панели, историй, папок, тем Glass и текста настроек.
+- Обновлены настройки нижней панели и двойного нажатия.
+- Исправлены повторные попытки расшифровки голосовых.
+- Кружки получили обновлённый выбор частоты кадров и регулировку экспозиции на поддерживаемых устройствах.
+
+Для обновления откройте APK поверх установленного AxGram. Подпись сохранена. Контрольные суммы файлов находятся в SHA256SUMS.

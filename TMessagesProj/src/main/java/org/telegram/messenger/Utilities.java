@@ -37,13 +37,13 @@ public class Utilities {
     public static SecureRandom random = new SecureRandom();
     public static Random fastRandom = new Xoroshiro128PlusRandom(random.nextLong());
 
-    public static volatile DispatchQueue stageQueue = new DispatchQueue("stageQueue");
-    public static volatile DispatchQueue globalQueue = new DispatchQueue("globalQueue");
-    public static volatile DispatchQueue cacheClearQueue = new DispatchQueue("cacheClearQueue");
-    public static volatile DispatchQueue searchQueue = new DispatchQueue("searchQueue");
-    public static volatile DispatchQueue phoneBookQueue = new DispatchQueue("phoneBookQueue");
-    public static volatile DispatchQueue themeQueue = new DispatchQueue("themeQueue");
-    public static volatile DispatchQueue externalNetworkQueue = new DispatchQueue("externalNetworkQueue");
+    public static volatile DispatchQueue2 stageQueue = new DispatchQueue2("stageQueue");
+    public static volatile DispatchQueue2 globalQueue = new DispatchQueue2("globalQueue");
+    public static volatile DispatchQueue2 cacheClearQueue = new DispatchQueue2("cacheClearQueue");
+    public static volatile DispatchQueue2 searchQueue = new DispatchQueue2("searchQueue");
+    public static volatile DispatchQueue2 phoneBookQueue = new DispatchQueue2("phoneBookQueue");
+    public static volatile DispatchQueue2 themeQueue = new DispatchQueue2("themeQueue");
+    public static volatile DispatchQueue2 externalNetworkQueue = new DispatchQueue2("externalNetworkQueue");
     public static volatile DispatchQueue videoPlayerQueue;
 
     private final static String RANDOM_STRING_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -82,14 +82,16 @@ public class Utilities {
     public static native boolean drawDitheredGradient(Bitmap bitmap, int[] colors, int startX, int startY, int endX, int endY);
 //    public static native int saveProgressiveJpeg(Bitmap bitmap, int width, int height, int stride, int quality, String path);
     public static native void generateGradient(Bitmap bitmap, int phase, float progress, int[] colors);
+    /** The QR share backdrop as a low-res picture of its gradient (and the recolour wave), see image.cpp. */
+    public static native void generateQrBackdrop(Bitmap bitmap, Bitmap ringBitmap, float cell, int count, float[] geom, int[] colors, float[] wave);
     public static native boolean applySoftLight(Bitmap inputBitmap, Bitmap outputBitmap, int color);
     public static native boolean applyAlphaInvert(Bitmap inputBitmap, Bitmap outputBitmap, int intensity);
+    public static native boolean applyMultiply(Bitmap inputBitmap, Bitmap outputBitmap, float factor);
     public static native boolean expandAlphaToBlack(Bitmap inputBitmap, Bitmap outputBitmap);
     public static native boolean extractAlpha(Bitmap inputBitmap, Bitmap outputBitmap);
     public static native boolean copyBitmaps(Bitmap src, Bitmap dst);
     public static native int averageBitmapColor(Bitmap bitmap, int left, int top, int right, int bottom);
     public static native boolean drawReplyLinePattern(Bitmap bitmap, int color1, int color2, int color3, int barHeight, boolean hasColor3);
-    public static native void setupNativeCrashesListener(String path);
 
     public static Bitmap stackBlurBitmapMax(Bitmap bitmap) {
         return stackBlurBitmapMax(bitmap, false);
@@ -168,11 +170,10 @@ public class Utilities {
                 if (allowedChar && start < 0) {
                     start = end;
                 } else if (!allowedChar && start >= 0) {
-                    end++;
                     break;
                 }
             }
-            if (start >= 0) {
+            if (start >= 0 && (end - start > 1 || value.charAt(start) != '-')) {
                 String str = value.subSequence(start, end).toString();
 //                val = parseInt(str);
                 val = Integer.parseInt(str);
@@ -365,6 +366,12 @@ public class Utilities {
         return dst;
     }
 
+    public static byte[] computePBKDF2(byte[] password, byte[] salt, int keyLength) {
+        byte[] dst = new byte[keyLength];
+        Utilities.pbkdf2(password, salt, dst, 100000);
+        return dst;
+    }
+
     public static byte[] computeSHA512(byte[] convertme, byte[] convertme2, byte[] convertme3) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-512");
@@ -414,18 +421,29 @@ public class Utilities {
                 (byte) value};
     }
 
+    // image keys hash file paths on every bind: MessageDigest.getInstance per call was a visible part of it
+    private static final ThreadLocal<java.security.MessageDigest> md5Digest = new ThreadLocal<>();
+    private static final char[] md5HexDigits = "0123456789abcdef".toCharArray();
+
     public static String MD5(String md5) {
         if (md5 == null) {
             return null;
         }
         try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
-            byte[] array = md.digest(AndroidUtilities.getStringBytes(md5));
-            StringBuilder sb = new StringBuilder();
-            for (int a = 0; a < array.length; a++) {
-                sb.append(Integer.toHexString((array[a] & 0xFF) | 0x100).substring(1, 3));
+            java.security.MessageDigest md = md5Digest.get();
+            if (md == null) {
+                md = java.security.MessageDigest.getInstance("MD5");
+                md5Digest.set(md);
             }
-            return sb.toString();
+            // digest() resets the instance, so the thread's one is ready for the next call
+            byte[] array = md.digest(AndroidUtilities.getStringBytes(md5));
+            char[] hex = new char[array.length * 2];
+            for (int a = 0; a < array.length; a++) {
+                final int v = array[a] & 0xFF;
+                hex[a * 2] = md5HexDigits[v >>> 4];
+                hex[a * 2 + 1] = md5HexDigits[v & 0x0F];
+            }
+            return new String(hex);
         } catch (java.security.NoSuchAlgorithmException e) {
             FileLog.e(e);
         }

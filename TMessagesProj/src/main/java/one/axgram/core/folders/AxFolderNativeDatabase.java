@@ -3,16 +3,16 @@ package one.axgram.core.folders;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLitePreparedStatement;
-import org.telegram.messenger.DispatchQueue;
+import org.telegram.messenger.DispatchQueue2;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class AxFolderNativeDatabase implements AxFolderSqlStore.Database {
     private final SQLiteDatabase database;
-    private final DispatchQueue queue;
+    private final DispatchQueue2 queue;
 
-    public AxFolderNativeDatabase(SQLiteDatabase database, DispatchQueue queue) {
+    public AxFolderNativeDatabase(SQLiteDatabase database, DispatchQueue2 queue) {
         this.database = database; this.queue = queue;
     }
 

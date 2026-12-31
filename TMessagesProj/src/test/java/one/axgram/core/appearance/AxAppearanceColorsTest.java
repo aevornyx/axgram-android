@@ -77,4 +77,39 @@ public class AxAppearanceColorsTest {
                 assertTrue(ColorUtils.calculateContrast(colors.get(pair[0]),colors.get(pair[1]))>=4.5);
         }
     }
+    @Test public void lightGlassSelectionRemainsDistinctWithCustomAccents() {
+        int surface = 0xfff1f5fa;
+        int text = 0xff172234;
+        for (int accent : new int[]{0, Color.WHITE, Color.BLACK, Color.RED, 0xff8545e0}) {
+            SparseIntArray colors = new SparseIntArray();
+            colors.put(Theme.key_windowBackgroundWhite, surface);
+            colors.put(Theme.key_chat_inBubble, 0xeeffffff);
+            colors.put(Theme.key_chat_outBubble, 0xebc9e4f9);
+            AxAppearanceColors.apply(colors, false, accent);
+            for (int[] pair : new int[][]{
+                    {Theme.key_chat_inBubble, Theme.key_chat_inTextSelectionHighlight},
+                    {Theme.key_chat_outBubble, Theme.key_chat_outTextSelectionHighlight}}) {
+                int bubble = ColorUtils.compositeColors(colors.get(pair[0]), surface);
+                int fill = colors.get(pair[1]);
+                assertTrue(ColorUtils.calculateContrast(fill, bubble) >= 1.5);
+                assertTrue(ColorUtils.calculateContrast(text, fill) >= 4.5);
+            }
+        }
+    }
+
+    @Test public void glassSelectionStaysVisibleWithReadableText() {
+        int[][] palettes = {
+                {0xfff1f5fa, 0xeefeffff, 0xebc9e4f9, 0xff172234, 0xff2d74ab},
+                {0xff10161d, 0xee272e3b, 0xeb21414f, 0xffeaf0f6, 0xff85ccd9}
+        };
+        for (int[] palette : palettes) {
+            for (int bubble : new int[]{palette[1], palette[2]}) {
+                int original = ColorUtils.compositeColors(bubble, palette[0]);
+                int selected = AxAppearanceColors.selectionFill(palette[4], bubble, palette[0], palette[3]);
+                assertTrue(ColorUtils.calculateContrast(selected, original) >= 1.3);
+                assertTrue(ColorUtils.calculateContrast(palette[3], selected) >= 4.5);
+            }
+        }
+    }
+
 }

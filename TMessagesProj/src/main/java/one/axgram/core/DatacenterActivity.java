@@ -119,7 +119,7 @@ public class DatacenterActivity extends BaseAxSettingsActivity implements Notifi
         if (force) {
             listAdapter.notifyItemChanged(position);
         }
-        datacenterInfo.pingId = ConnectionsManager.getInstance(currentAccount).checkProxy("ping.neko", datacenterInfo.id, null, null, null, time -> AndroidUtilities.runOnUIThread(() -> {
+        datacenterInfo.pingId = ConnectionsManager.native_checkProxy(currentAccount, "ping.neko", datacenterInfo.id, "", "", "", time -> AndroidUtilities.runOnUIThread(() -> {
             datacenterInfo.availableCheckTime = SystemClock.elapsedRealtime();
             datacenterInfo.checking = false;
             if (time == -1) {
@@ -136,11 +136,6 @@ public class DatacenterActivity extends BaseAxSettingsActivity implements Notifi
     @Override
     protected String getActionBarTitle() {
         return LocaleController.getString("DatacenterStatus", R.string.DatacenterStatus);
-    }
-
-    @Override
-    protected boolean hasWhiteActionBar() {
-        return false;
     }
 
     @Override

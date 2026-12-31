@@ -1,0 +1,27 @@
+<resources>
+    <string name="AxRelativeLastSeen">Show “last seen 12 minutes ago”</string>
+    <string name="AxLastSeenJustNow">last seen just now</string>
+    <string name="AxLastSeenMinutes_zero">last seen %1$d minutes ago</string>
+    <string name="AxLastSeenMinutes_one">last seen %1$d minute ago</string>
+    <string name="AxLastSeenMinutes_two">last seen %1$d minutes ago</string>
+    <string name="AxLastSeenMinutes_few">last seen %1$d minutes ago</string>
+    <string name="AxLastSeenMinutes_many">last seen %1$d minutes ago</string>
+    <string name="AxLastSeenMinutes_other">last seen %1$d minutes ago</string>
+    <string name="AxVoiceShowText">Show transcription</string>
+    <string name="AxVoiceCloudFailed">Telegram could not return a transcript. On-device recognition is unavailable. Try again later.</string>
+    <string name="AxVoiceDeviceFailed">Could not process audio on this device. Check the audio download and speech models.</string>
+    <string name="AxVoiceLanguage">Language not detected. Check the downloaded speech languages.</string>
+    <string name="AxRoundSettings">Video messages</string>
+    <string name="AxRoundExposure">Exposure</string>
+    <string name="AxRoundDefault">Auto</string>
+    <string name="AxRoundPicker">Choose camera before recording</string>
+    <string name="AxRoundPickerHint">Tap the video message button to choose a camera for the next recording. Hold to record.</string>
+    <string name="AxRoundFront">Front camera</string>
+    <string name="AxRoundBack">Rear camera</string>
+    <string name="AxRoundFrontReady">Front camera selected. Hold to record.</string>
+    <string name="AxRoundBackReady">Rear camera selected. Hold to record.</string>
+    <string name="AxRoundFrontStart">Record with front camera</string>
+    <string name="AxRoundBackStart">Record with rear camera</string>
+    <string name="AxRoundToVoice">Switch to microphone</string>
+    <string name="AxChannelPreview">News and updates for AxGram</string>
+</resources>
